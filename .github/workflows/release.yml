@@ -157,8 +157,12 @@ jobs:
           }
           umask 077
           install -d -m 700 "$HOME/.android"
-          printf '%s' "$NYX_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
+          # Authenticate the protected key before installing it into the existing AGP path.
+          bash tools/check_protected_signer.sh
+          stage=$(mktemp -d "$HOME/.android/nyx-signing.XXXXXXXX")
+          trap 'rm -f -- "$stage/store"; rmdir -- "$stage"' EXIT
+          printf '%s' "$NYX_KEYSTORE_BASE64" | python3 tools/decode_protected_keystore.py "$stage/store"
+          mv -f -- "$stage/store" "$HOME/.android/debug.keystore"
           [[ -s "$HOME/.android/debug.keystore" ]] || {
             echo "::error::Decoded signing keystore is empty." >&2
             exit 1

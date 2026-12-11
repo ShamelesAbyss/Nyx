@@ -12,11 +12,8 @@ fi
 # the decoded file away from that path, caches, artifacts, and the repository.
 scratch=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nyx-signer.XXXXXXXX")
 trap 'rm -f -- "$scratch/store" "$scratch/cert.der" "$scratch/proof.csr"; rmdir -- "$scratch"' EXIT
-if ! printf '%s' "$NYX_KEYSTORE_BASE64" | base64 --decode > "$scratch/store" 2>/dev/null ||
-   [[ ! -s "$scratch/store" ]]; then
-  echo 'The protected NYX signing secret does not decode to a keystore.' >&2
-  exit 1
-fi
+tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+printf '%s' "$NYX_KEYSTORE_BASE64" | python3 "$tools/decode_protected_keystore.py" "$scratch/store"
 unset NYX_KEYSTORE_BASE64
 
 # Android's default debug alias and passwords are part of the existing AGP

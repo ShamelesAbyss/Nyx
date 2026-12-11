@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/signing-identity.yml
+      - tools/check_protected_signer.sh
+      - tools/decode_protected_keystore.py
 permissions:
   contents: read
 jobs:
