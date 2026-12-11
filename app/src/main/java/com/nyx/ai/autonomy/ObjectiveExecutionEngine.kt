@@ -468,10 +468,10 @@ class ObjectiveExecutionEngine(
                             it.kind == "workbench_artifact_verified" && it.taskId != null
                         }.mapNotNull { event -> runCatching {
                             val json = JSONObject(event.detail ?: "{}")
-                            WorkbenchCompletionPolicy.WriteWitness(requireNotNull(event.taskId), json.getString("name"), json.getString("sha256"), json.optString("tool").ifBlank { null })
+                            WorkbenchCompletionPolicy.WriteWitness.fromJson(requireNotNull(event.taskId), json)
                         }.getOrNull() }
                         val missing = WorkbenchCompletionPolicy.missing(workbenchApproval, store,
-                            tasks.filter { it.status == "completed" }.map { it.id }.toSet(), witnesses)
+                            tasks.filter { it.status == "completed" }.associate { it.id to it.attemptCount }, witnesses)
                         if (missing.isNotEmpty()) return@coroutineScope needsAttention(objectiveId,
                             "Requested disk artifacts lack matching verified task write evidence: ${missing.joinToString()}. Prose/DONE is not file delivery; review and use a tool-capable model.")
                     }
@@ -881,9 +881,10 @@ class ObjectiveExecutionEngine(
             if (quickAction != null) quickTiming(objectiveId, task.id, "first_verified_result")
             for (write in artifactWrites) {
                 val artifactJson = JSONObject(write.stdout)
-                event(objectiveId, task.id, "workbench_artifact_verified", JSONObject()
-                    .put("name", artifactJson.getString("name")).put("sha256", artifactJson.getString("sha256"))
-                    .put("tool", write.toolName).toString(), status = "completed")
+                val witness = WorkbenchCompletionPolicy.WriteWitness(
+                    task.id, artifactJson.getString("name"), artifactJson.getString("sha256"), write.toolName, attempt,
+                )
+                event(objectiveId, task.id, "workbench_artifact_verified", witness.toJson().toString(), status = "completed")
             }
             val artifact = ObjectiveArtifactEntity(
                 id = UUID.randomUUID().toString(),

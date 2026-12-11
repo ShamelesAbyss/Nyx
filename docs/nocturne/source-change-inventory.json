@@ -1,10 +1,11 @@
 {
   "app/src/main/java/com/nyx/ai/autonomy/ObjectiveExecutionEngine.kt": {
     "milestone": "M3",
-    "scope": "Require verifiable persisted checks before tool work and retain them in reports",
-    "sha256": "c97346b0ce334ea02c2dbbf115e361b10bfd11c60806f172e299c582fba44b1c",
+    "scope": "Require verifiable persisted checks before tool work and retain them in reports; bind Workbench receipts to the completed attempt",
+    "sha256": "56d70ff967e081309c5eabfce3365bd4b6d4301308c306a5c0fdd23e2bcd0f2a",
     "tests": [
-      "app/src/test/java/com/nyx/ai/autonomy/VerificationTest.kt"
+      "app/src/test/java/com/nyx/ai/autonomy/VerificationTest.kt",
+      "app/src/test/java/com/nyx/ai/workbench/WorkbenchProvenanceTest.kt"
     ]
   },
   "app/src/main/java/com/nyx/ai/autonomy/Verification.kt": {
@@ -54,6 +55,14 @@
     "sha256": "be9a54e0a2ca75936594a44b1fd5d153f6958c16bc7eb27bf3a1a4876fa311e3",
     "tests": [
       "app/src/test/java/com/nyx/ai/terminal/EnvironmentCapabilitiesTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/workbench/WorkbenchAuthorization.kt": {
+    "milestone": "M3",
+    "scope": "Reject Workbench write receipts from interrupted or stale attempts",
+    "sha256": "63950e54df470f2b3244f12babf5c8aeb88fdf5614c365a0f0e1453ed2fb9820",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/workbench/WorkbenchProvenanceTest.kt"
     ]
   }
 }

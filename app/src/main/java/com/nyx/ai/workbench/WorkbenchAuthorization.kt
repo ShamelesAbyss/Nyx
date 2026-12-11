@@ -79,15 +79,49 @@ data class WorkbenchAuthorization(
 
 /** Gate completion using observed successful task writes AND the current verified bytes. */
 object WorkbenchCompletionPolicy {
-    data class WriteWitness(val taskId: String, val fileName: String, val sha256: String, val tool: String? = null)
-    fun missing(approval: WorkbenchAuthorization, store: WorkbenchStore, completedTaskIds: Set<String>, witnesses: List<WriteWitness>): List<String> {
+    data class WriteWitness(
+        val taskId: String,
+        val fileName: String,
+        val sha256: String,
+        val tool: String? = null,
+        val attempt: Int? = null,
+    ) {
+        /** Legacy receipts without an attempt are only unambiguous on a first attempt. */
+        fun matchesCompletedAttempt(completedAttempts: Map<String, Int>): Boolean {
+            val completed = completedAttempts[taskId] ?: return false
+            return completed > 0 && completed == (attempt ?: 1)
+        }
+
+        fun toJson(): JSONObject = JSONObject().put("name", fileName).put("sha256", sha256)
+            .put("tool", tool).put("attempt", attempt)
+
+        companion object {
+            fun fromJson(taskId: String, json: JSONObject): WriteWitness {
+                val attempt = if (json.has("attempt")) {
+                    (json.opt("attempt") as? Int)?.takeIf { it > 0 }
+                        ?: throw IllegalArgumentException("Invalid Workbench receipt attempt")
+                } else {
+                    null
+                }
+                return WriteWitness(taskId, json.getString("name"), json.getString("sha256"),
+                    json.optString("tool").ifBlank { null }, attempt)
+            }
+        }
+    }
+
+    fun missing(
+        approval: WorkbenchAuthorization,
+        store: WorkbenchStore,
+        completedAttempts: Map<String, Int>,
+        witnesses: List<WriteWitness>,
+    ): List<String> {
         if (!approval.enabled) return emptyList()
         approval.combinedDevelopment?.terminalApproval(store.objectiveId)
         val artifacts = store.listArtifacts()
         return approval.requiredFiles.filter { (name, format) ->
             val record = artifacts.singleOrNull { it.fileName == name && it.format == format }
             record == null || !store.verifyArtifact(record) || witnesses.none {
-                it.taskId in completedTaskIds && it.fileName == name && it.sha256 == record.sha256 &&
+                it.matchesCompletedAttempt(completedAttempts) && it.fileName == name && it.sha256 == record.sha256 &&
                     (approval.combinedDevelopment == null || it.tool == CombinedDevelopmentRegistration.REGISTER)
             }
         }.keys.toList() + missingSources(approval, store) + missingCitationLinks(approval, store)

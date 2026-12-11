@@ -40,17 +40,17 @@ class WorkbenchIntegrationTest {
         assertEquals(record.sha256, probe.sha256("workbench/report.md"))
         assertEquals("# Report\nVerified file output.\n", AndroidArtifactHandoff.checkedBytes(reopened, record).toString(Charsets.UTF_8))
         val witnesses = listOf(WorkbenchCompletionPolicy.WriteWitness("task-one", record.fileName, record.sha256))
-        assertTrue(WorkbenchCompletionPolicy.missing(approval(), reopened, setOf("task-one"), witnesses).isEmpty())
+        assertTrue(WorkbenchCompletionPolicy.missing(approval(), reopened, mapOf("task-one" to 1), witnesses).isEmpty())
         assertTrue(tools.execute(call(WorkbenchAgentTools.READ, "kind" to "artifact", "id" to record.id)).contains("UNTRUSTED"))
     }
 
     @Test fun modelAssertionsAndForeignOrStaleWitnessesNeverCompleteFiles() = runBlocking {
         val store = WorkbenchStore(temporary.newFolder(), "objective-one")
-        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf("task-one"), emptyList()))
+        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf("task-one" to 1), emptyList()))
         val record = store.writeArtifact("report.md", ArtifactFormat.MARKDOWN, "actual bytes".toByteArray())
-        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf("task-one"), emptyList()))
-        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf("task-one"), listOf(WorkbenchCompletionPolicy.WriteWitness("other-task", "report.md", record.sha256))))
-        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf("task-one"), listOf(WorkbenchCompletionPolicy.WriteWitness("task-one", "report.md", "0".repeat(64)))))
+        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf("task-one" to 1), emptyList()))
+        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf("task-one" to 1), listOf(WorkbenchCompletionPolicy.WriteWitness("other-task", "report.md", record.sha256))))
+        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf("task-one" to 1), listOf(WorkbenchCompletionPolicy.WriteWitness("task-one", "report.md", "0".repeat(64)))))
         assertFalse(WorkbenchArtifactProbe(store).exists("workbench/../imports/private.md"))
         assertFalse(WorkbenchArtifactProbe(store).exists("/data/user/0/com.nyx.ai/files/secrets"))
     }

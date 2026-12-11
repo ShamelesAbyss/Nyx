@@ -91,9 +91,9 @@ class CombinedDevelopmentBedrockTest {
         assertTrue(fixture.db.evidence.all { it.passed })
         val witnessJson = JSONObject(verified.detail!!)
         val witness = WorkbenchCompletionPolicy.WriteWitness(verified.taskId!!, witnessJson.getString("name"), witnessJson.getString("sha256"), witnessJson.getString("tool"))
-        assertTrue(WorkbenchCompletionPolicy.missing(approval, reopened, setOf("development-one"), listOf(witness)).isEmpty())
-        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, reopened, emptySet(), listOf(witness)))
-        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, reopened, setOf("development-one"), listOf(witness.copy(tool = WorkbenchAgentTools.WRITE))))
+        assertTrue(WorkbenchCompletionPolicy.missing(approval, reopened, mapOf("development-one" to 1), listOf(witness)).isEmpty())
+        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, reopened, emptyMap(), listOf(witness)))
+        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, reopened, mapOf("development-one" to 1), listOf(witness.copy(tool = WorkbenchAgentTools.WRITE))))
         val evidence = JSONObject().put("fixtureOnly", "Provider/Context/file-backed fake DAO and transaction; no Android/Room/Termux/Ollama")
             .put("project", project.path).put("objectiveId", CombinedHostFixture.OBJECTIVE).put("taskId", verified.taskId)
             .put("sourceSha256", developmentSha256(fixed)).put("generatedSha256", WorkbenchStore.sha256(generated))
@@ -160,7 +160,7 @@ class CombinedDevelopmentBedrockTest {
         var calls = 0
         assertTrue(runCatching { CombinedDevelopmentRegistration.register(approval, fixture.store, task, tools, commands) { _, _ -> if (++calls == 2) error("registered checkpoint unavailable") } }.isFailure)
         assertEquals(1, fixture.store.listArtifacts().size)
-        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, fixture.store, setOf(task.taskId), emptyList()))
+        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, fixture.store, mapOf(task.taskId to 1), emptyList()))
         assertTrue(runCatching { CombinedDevelopmentRegistration.register(WorkbenchAuthorization(), fixture.store, task, tools, commands) { _, _ -> } }.isFailure)
         assertTrue(runCatching { CombinedDevelopmentRegistration.register(approval, WorkbenchStore(File(fixture.root, "foreign-store"), "foreign"), task, tools, commands) { _, _ -> } }.isFailure)
     }

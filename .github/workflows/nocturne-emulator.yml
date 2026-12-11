@@ -1,6 +1,13 @@
 name: Nocturne emulator qualification
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nocturne-emulator.yml'
+      - settings.gradle.kts
+      - 'app/src/main/java/com/nyx/ai/ui/prism/**'
+      - 'app/src/androidTest/java/com/nyx/ai/ui/prism/**'
+      - tools/test_nocturne_emulator.sh
   push:
     branches: ['operation-nocturne/emulator-qualification']
 permissions:

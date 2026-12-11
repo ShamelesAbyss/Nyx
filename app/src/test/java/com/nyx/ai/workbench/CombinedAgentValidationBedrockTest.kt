@@ -178,7 +178,7 @@ class CombinedAgentValidationBedrockTest {
         assertTrue(tools.execute(ToolCall("forged", WorkbenchAgentTools.WRITE, args)).startsWith("Tool error"))
         assertTrue(fixture.store.listArtifacts().isEmpty())
         val generic = WorkbenchCompletionPolicy.WriteWitness("runner", "result.json", "0".repeat(64), WorkbenchAgentTools.WRITE)
-        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, fixture.store, setOf("runner"), listOf(generic)))
+        assertEquals(listOf("result.json"), WorkbenchCompletionPolicy.missing(approval, fixture.store, mapOf("runner" to 1), listOf(generic)))
     }
 
     @Test fun runnerActiveObserverDoesNotBypassNoActivityDeadline() = runBlocking {

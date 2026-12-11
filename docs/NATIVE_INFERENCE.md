@@ -64,6 +64,22 @@ Tool calling is explicitly **unsupported**: capabilities report `toolCalling = f
 
 ## Reproducible verification
 
+### Opt-in real-model regression gate
+
+Run **Real native GGUF regression** from GitHub Actions on the intended source ref, or run it on a Linux x86-64 host with JDK 21, CMake 3.22.1 or newer, a C/C++ compiler, and the checksum-pinned Kotlin test compiler:
+
+```bash
+compiler_dir=$(mktemp -d)
+bash tools/setup_ci_kotlin.sh "$compiler_dir/compiler"
+export NYX_KOTLINC="$compiler_dir/compiler/kotlinc/bin/kotlinc"
+bash tools/verify_native_model_host.sh "$(mktemp -d)" --download-pinned-model
+```
+
+Use `--model /absolute/path/to/SmolLM2-135M-Instruct-Q4_K_M.gguf` instead to reuse the exact verified file. The gate checks the pinned Apache-2.0 model's size and SHA-256 before and after running. It builds the checked-out llama.cpp CPU bridge and executes real streaming, early cancellation, cancellation and cache recovery, invalid-model isolation, valid reload, usable context limits, and cleanup. An error or missed execution marker fails the gate; no absent model can yield a pass. Successful evidence identifies the source, model fingerprint, host library fingerprint, and individual executed checks. Only logs and the report are retained by CI. This is not a protected release, APK build, device acceptance, or GPU verification.
+
+### Earlier verification and additional checks
+
+
 The pinned source is upstream llama.cpp commit `09338b85e8b230742fa56f93a1d9f0bf006ca2d3`. The full archive is vendored at `app/src/main/cpp/llama.cpp` without `.git` and preserves upstream MIT and third-party licenses. Archive SHA-256 is `f5311c680f579b78aa6d64facd4c9de0fb3325fb51ef86f44c229ab411e089a0`. See `app/src/main/cpp/UPSTREAM.md`. Public APIs are verified against the exact pinned `include/llama.h` and implementations, not old tutorials. In particular, model mmap uses current `load_mode = LLAMA_LOAD_MODE_MMAP`; chat uses `llama_model_chat_template` plus `llama_chat_apply_template`, which supports a predefined template set rather than arbitrary Jinja. Sampling uses `llama_sampler_sample`, which already accepts sampled tokens. [1] [2]
 
 A genuine **host x86_64 JNI** test ran on 2026-11-12 through the actual Kotlin `NativeBindings` and `NativeTokenSink`, loading SmolLM2-135M-Instruct-Q4_K_M. The original and quantized model cards declare Apache-2.0. Quantized repository revision is `09816acd5d99df7be770d85ea30822623dab342c`, filename `SmolLM2-135M-Instruct-Q4_K_M.gguf`, size 105,454,432 bytes, SHA-256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Test weights are outside the project at `/tmp/nyx-model-test/`; they are not source or APK assets. [3] [4]

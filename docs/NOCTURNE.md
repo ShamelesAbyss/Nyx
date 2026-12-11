@@ -67,3 +67,6 @@ a different runtime shipped under the same version.
 6. Check installation/alignment against the qualification report. Record device,
    OS build, page size, tested actions, and any remaining blockers. Do not
    report an untested configuration as supported.
+
+For the original signing certificate recovery and physical device procedure,
+see [the owner acceptance checklist](NOCTURNE_OWNER_ACCEPTANCE.md).

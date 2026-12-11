@@ -105,7 +105,7 @@ class WorkbenchAgentRunnerTest {
         val reopened = WorkbenchStore(root, OBJECTIVE)
         assertTrue(WorkbenchArtifactProbe(reopened).exists("workbench/report.md"))
         assertEquals(record.sha256, WorkbenchArtifactProbe(reopened).sha256("workbench/report.md"))
-        assertTrue(WorkbenchCompletionPolicy.missing(approval(), reopened, setOf(TASK), witnesses(outcome)).isEmpty())
+        assertTrue(WorkbenchCompletionPolicy.missing(approval(), reopened, mapOf(TASK to 1), witnesses(outcome)).isEmpty())
     }
 
     @Test fun nativeFunctionRunnerAlsoUsesActualWorkbenchWriteAndObservation() = runBlocking {
@@ -135,7 +135,7 @@ class WorkbenchAgentRunnerTest {
         assertEquals(1, outcome.toolCalls)
         assertEquals(0, outcome.evidence.single().exitCode)
         assertEquals("{\"result\":\"fixture\"}", store.readArtifact(store.listArtifacts().single()).toString(Charsets.UTF_8))
-        assertTrue(WorkbenchCompletionPolicy.missing(approved, store, setOf(TASK), witnesses(outcome)).isEmpty())
+        assertTrue(WorkbenchCompletionPolicy.missing(approved, store, mapOf(TASK to 1), witnesses(outcome)).isEmpty())
     }
 
     @Test fun realToolValidationFailureCannotSupportModelCompletionOrLeaveAnArtifact() = runBlocking {
@@ -171,7 +171,7 @@ class WorkbenchAgentRunnerTest {
         assertTrue(evidence.stderr.startsWith("Tool error:"))
         assertTrue(store.listArtifacts().isEmpty())
         assertFalse(File(root, "$OBJECTIVE/artifacts/report.json").exists())
-        assertEquals(listOf("report.json"), WorkbenchCompletionPolicy.missing(approved, store, setOf(TASK), witnesses(outcome)))
+        assertEquals(listOf("report.json"), WorkbenchCompletionPolicy.missing(approved, store, mapOf(TASK to 1), witnesses(outcome)))
         assertTrue(outcome.events.any { it.text == "Observation: workbench_write failed" })
         assertTrue(outcome.events.none { it.text == "Observation: workbench_write succeeded" })
     }
@@ -189,7 +189,7 @@ class WorkbenchAgentRunnerTest {
             assertTrue(outcome.evidence.isEmpty())
             assertTrue(tools.drainEvidence().isEmpty())
             assertTrue(store.listArtifacts().isEmpty())
-            assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf(TASK), emptyList()))
+            assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf(TASK to 1), emptyList()))
             assertTrue(outcome.events.none { it.kind == "tool_invocation" })
         }
     }
@@ -204,7 +204,7 @@ class WorkbenchAgentRunnerTest {
         assertEquals(0, outcome.toolCalls)
         assertTrue(outcome.evidence.isEmpty())
         assertTrue(store.listArtifacts().isEmpty())
-        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, setOf(TASK), witnesses(outcome)))
+        assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(approval(), store, mapOf(TASK to 1), witnesses(outcome)))
     }
 
     @Test fun restartReopensPartialFilesApprovalAndObservedCheckpointWithoutReusingTaskEvidence() = runBlocking {
@@ -238,7 +238,7 @@ class WorkbenchAgentRunnerTest {
         val reopened = WorkbenchStore(root, OBJECTIVE)
         assertEquals(original, reopened.listArtifacts().single())
         assertEquals(CONTENT, reopened.readArtifact(original).toString(Charsets.UTF_8))
-        assertEquals(listOf("report.md", "details.json"), WorkbenchCompletionPolicy.missing(restoredApproval, reopened, emptySet(), listOf(observed)))
+        assertEquals(listOf("report.md", "details.json"), WorkbenchCompletionPolicy.missing(restoredApproval, reopened, emptyMap(), listOf(observed)))
         val nextTask = "task-two"
         val nextTools = WorkbenchAgentTools(reopened, OBJECTIVE, restoredApproval).forTask(taskContext(nextTask))
         val nextProvider = FakeInference { request ->
@@ -261,7 +261,7 @@ class WorkbenchAgentRunnerTest {
         assertEquals(CONTENT, reopened.readArtifact(original).toString(Charsets.UTF_8))
         val oldJson = persisted.getJSONObject("writeWitness")
         val oldWitness = WorkbenchCompletionPolicy.WriteWitness(oldJson.getString("taskId"), oldJson.getString("name"), oldJson.getString("sha256"))
-        val completedIds = setOf(TASK, nextTask)
+        val completedIds = mapOf(TASK to 1, nextTask to 1)
         assertEquals(listOf("report.md"), WorkbenchCompletionPolicy.missing(restoredApproval, reopened, completedIds, witnesses(second)))
         assertTrue(WorkbenchCompletionPolicy.missing(restoredApproval, reopened, completedIds, listOf(oldWitness) + witnesses(second)).isEmpty())
         assertTrue(reopened.listArtifacts().all { reopened.verifyArtifact(it) })
