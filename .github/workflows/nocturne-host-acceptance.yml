@@ -37,6 +37,11 @@ jobs:
           validate-wrappers: true
           dependency-graph: disabled
           build-scan-publish: false
+      - name: Verify access to the official Kotlin Compose plugin implementation
+        run: |
+          curl --fail --silent --show-error --retry 2 --connect-timeout 10 --max-time 30 \
+            --proto '=https' -o /dev/null \
+            'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/compose-compiler-gradle-plugin/2.2.10/compose-compiler-gradle-plugin-2.2.10.pom'
       - name: Install pinned SDK and Kotlin tools
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
@@ -47,7 +52,7 @@ jobs:
           NYX_KOTLINC: ${{ runner.temp }}/nyx-kotlin-2.2.10/kotlinc/bin/kotlinc
           NYX_REAL_NETWORK_TEST: '1'
         run: |
-          ./gradlew --no-daemon --no-build-cache --max-workers=2 :app:testDebugUnitTest \
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --info --stacktrace :app:testDebugUnitTest \
             --tests '*BedrockFixedDevelopmentTest.realKotlinCompilationBehavioralRepairAndApprovedSnapshotUseProductionTools' \
             --tests '*ResearchRealNetworkTest' \
             --tests '*WorkbenchAcceptanceTest.publicSourcesToCitedReportAndValidatedFormats'

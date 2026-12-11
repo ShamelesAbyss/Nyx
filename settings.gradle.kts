@@ -1,4 +1,12 @@
 pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
+                // Official implementation module named by the pinned plugin marker.
+                useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+            }
+        }
+    }
     repositories {
         // Resolve Kotlin plugin markers and implementation through Maven Central,
         // without depending on Google Maven or Plugin Portal for those groups.
