@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    name: Ignition verification
+    name: NYX verification
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Exercise the protected identity checker with synthetic keys
+        run: bash tools/test_protected_signer.sh
       - name: Validate wrappers and cache Gradle dependencies
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:

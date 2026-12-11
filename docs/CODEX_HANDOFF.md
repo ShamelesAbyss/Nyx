@@ -140,6 +140,16 @@ On the original Manus host this was `/home/ubuntu/.android/debug.keystore`. The 
 
 The debug variant has no explicit `signingConfig` block in `app/build.gradle.kts`; AGP's default debug signing configuration reads this file. The release workflow decodes the protected secret into the same path, so the existing build path produces the established signature.
 
+### Signing check without making a release
+
+Use **Actions → Verify protected signing identity → Run workflow** on `main`.
+Approve only the `release` environment request for this named workflow. This
+checks the public certificate fingerprint and that the corresponding private
+entry can sign, then deletes the temporary files. It does not make an APK,
+tag, release, or artifact. The ordinary Verify workflow tests the checker
+with synthetic keys only. On a mismatch, restore the preserved keystore from
+the owner-controlled backup rather than signing with a different identity.
+
 ### 5.2 Do not generate a replacement key casually
 
 Android permits an in-place update only when the package name, signing certificate, and non-decreasing versionCode match. Generating a new debug key creates a different certificate and breaks updates. Do not “fix” a signing error by deleting the keystore. If the key cannot be recovered, stop and report that update continuity is broken rather than shipping a new identity silently.
