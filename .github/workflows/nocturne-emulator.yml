@@ -58,4 +58,3 @@ jobs:
           path: verification-output/emulator/
           if-no-files-found: warn
           retention-days: 7
-
