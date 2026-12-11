@@ -41,6 +41,12 @@ android {
         }
     }
 
+    // Bind CI test/instrumentation and explicit APK signing to the same scoped
+    // keystore. Keep normal interactive IDE builds on AGP's default debug key.
+    providers.environmentVariable("NYX_BUILD_KEYSTORE").orNull?.let {
+        signingConfigs.getByName("debug").storeFile = file(it)
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

@@ -51,12 +51,40 @@ preflight() {
   kotlinc -version
   java -version
 }
+prepare_build_signer() {
+  if [[ "$SIGNING" == "--ci-ephemeral-signer" ]]; then
+    ci_signing_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nyx-build-key.XXXXXXXX")
+    trap 'rm -f -- "$ci_signing_dir/fixture.keystore"; rmdir -- "$ci_signing_dir"' EXIT
+    export NYX_BUILD_KEYSTORE="$ci_signing_dir/fixture.keystore"
+    (umask 077; keytool -genkeypair -keystore "$NYX_BUILD_KEYSTORE" -alias androiddebugkey \
+      -keyalg RSA -keysize 2048 -storepass android -keypass android \
+      -dname 'CN=NYX disposable verification key' -validity 2 >/dev/null 2>&1)
+  else
+    export NYX_BUILD_KEYSTORE="$HOME/.android/debug.keystore"
+    [[ -s "$NYX_BUILD_KEYSTORE" ]] || { echo 'Existing NYX signing identity is missing; no replacement was generated.' >&2; exit 1; }
+  fi
+}
 sign_release() {
   : "${ANDROID_HOME:?Set ANDROID_HOME to the pinned Android SDK}"
   local bt="$ANDROID_HOME/build-tools/36.0.0"
-  local unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
-  local store="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
-  [[ -s "$unsigned" && -s "$store" ]] || { echo 'Unsigned release APK or existing signing identity is missing.' >&2; exit 1; }
+  local release_dir=app/build/outputs/apk/release
+  local store="${NYX_BUILD_KEYSTORE:?Build signing key was not selected}"
+  local name unsigned
+  name=$(python3 - "$release_dir/output-metadata.json" <<'PYAPK'
+import json, pathlib, sys
+data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+elements = data.get("elements", [])
+if len(elements) != 1:
+    raise SystemExit("Expected one unsigned release APK in Gradle output metadata.")
+name = elements[0].get("outputFile", "")
+if not name.endswith("-unsigned.apk") or pathlib.Path(name).name != name:
+    raise SystemExit("Gradle release output did not identify a safe unsigned APK.")
+print(name)
+PYAPK
+)
+  unsigned="$release_dir/$name"
+  [[ -s "$unsigned" ]] || { echo 'Gradle reported an unsigned release APK, but the file is missing.' >&2; exit 1; }
+  [[ -s "$store" ]] || { echo 'Selected build signing identity is missing.' >&2; exit 1; }
   # Preserve the build's reproducible alignment; do not download, replace or regenerate an identity.
   "$bt/zipalign" -c -P 16 4 "$unsigned"
   "$bt/apksigner" sign --alignment-preserved true --ks "$store" --ks-key-alias androiddebugkey \
@@ -112,6 +140,7 @@ case "$MODE" in
     preflight
     : "${ANDROID_HOME:?Set ANDROID_HOME}"
     export CMAKE_BUILD_PARALLEL_LEVEL=2
+    prepare_build_signer
     # All owners must finish edits and the shared-workspace build barrier must be released first.
     ./gradlew --no-daemon --max-workers=2 --console=plain clean testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease \
       :app:dependencies --configuration releaseRuntimeClasspath 2>&1 | tee "$OUT/build-and-dependencies.log"
