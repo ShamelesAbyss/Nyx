@@ -52,7 +52,7 @@ Rather than treating an assistant's confident answer as proof of completed work,
 | **Mission Results** | Deterministic presentation of recorded checks, actual outputs and available artifacts; historical selection cannot control another mission. |
 | **Adaptive performance** | Eco, Balanced, Performance and Adaptive modes, bounded calibration, native prompt reuse and resource-aware scheduling. |
 
-These are implemented capabilities with different levels of verification; physical device and real-model workflow acceptance remains open.
+These are implemented capabilities with different levels of verification. The project owner reports substantial real-world use on a Pixel 10 Pro Fold, on both its cover display and unfolded inner display. Formal, version-specific physical-device and real-model workflow acceptance remains open.
 
 ### Project PRISM — nine destinations, one interface
 
@@ -129,13 +129,15 @@ See [USER_GUIDE.md](USER_GUIDE.md) for setup, local tools, model selection, agen
 | Upgrade | v0.9.2.1 → v0.9.3 on emulator; data marker retained |
 | Native packaging | ARM64; app and test APKs passed 16 KB ZIP alignment |
 
-These figures describe the published release evidence, not a new execution of its tests. The emulator used ARM64 translation. Real ARM64 phones, physical fold/unfold, IME, TalkBack, SAF recovery, native model execution, Termux/PRoot/Ollama and real-model autonomous outcomes remain to be validated.
+These figures describe the published release evidence, not a new execution of its tests. The emulator used ARM64 translation.
+
+**Owner-reported physical-device use:** The project owner confirms substantial hands-on use of NYX on a Google Pixel 10 Pro Fold, using both the normal cover display and the unfolded inner display. This is real-world ARM64 phone and foldable usage evidence, not emulator evidence. The exact tested APK version, feature-by-feature results and measurement logs have not yet been supplied for this README audit. Formal acceptance of fold/unfold transitions, IME, TalkBack, SAF recovery, native model execution, Termux/PRoot/Ollama and real-model autonomous outcomes therefore remains to be documented separately.
 
 [Release notes](RELEASE_NOTES_v0.9.3.md) · [Implementation report](PRISM_IMPLEMENTATION_REPORT.md) · [Test evidence](TEST_RESULTS.md) · [Device acceptance matrix](docs/prism/DEVICE_ACCEPTANCE.md)
 
 ## Road to 1.0
 
-NYX is an experimental application. The next engineering focus should be verified real-device workflows, small-model reliability, lifecycle and permission recovery, foldable accessibility, durable local deliverables, and a sustainable signing and distribution pipeline. F-Droid eligibility is an investigation target, **not an existing listing or approval**.
+NYX is an experimental application. The next engineering focus should be turning the existing owner-reported real-device usage into repeatable, version-specific acceptance evidence, small-model reliability, lifecycle and permission recovery, foldable accessibility, durable local deliverables, and a sustainable signing and distribution pipeline. F-Droid eligibility is an investigation target, **not an existing listing or approval**.
 
 Research currently has bounded URL-driven retrieval; general browser automation, broad search and advanced document parsers are not established capabilities. Not every model can plan, invoke tools or complete artifact workflows. Evidence of retained bytes does not guarantee semantic correctness. No universal performance or battery claim is made.
 
