@@ -18,7 +18,10 @@ a different runtime shipped under the same version.
 3. Stage application changes together and run exact-commit Verify. Distinguish
    standalone JVM regressions, real host/native tests, Android emulator tests,
    and physical hardware acceptance.
-4. Establish the private transfer of an owner-signed candidate before uploading
+4. Package the non-debuggable release variant with the existing NYX signer.
+   The debug and Android instrumentation builds remain verification tools.
+   Preserve APK alignment before signing so a source rebuild can be compared.
+   Establish the private transfer of an owner-signed candidate before uploading
    any candidate built with the established key. Ordinary CI evidence and
    disposable-signature APKs are not distribution candidates.
 5. Target versionName 0.10.0 and versionCode 28 or greater than every supported

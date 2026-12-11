@@ -39,6 +39,8 @@ Rather than treating an assistant's confident answer as proof of completed work,
 > [!IMPORTANT]
 > The current APK is ARM64-only and uses the established **debug signing certificate**. It is an experimental development distribution, not a production-signed store release. Existing installations with the same signer can update in place; back up important data first. No model weights are bundled.
 
+> **In development:** [Operation Nocturne](docs/NOCTURNE.md) is being qualified. The download above remains the latest public release.
+
 ## The workstation
 
 | System | What NYX provides |

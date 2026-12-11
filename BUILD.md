@@ -1,4 +1,10 @@
-# Building NYX 0.9.3 — Project PRISM (published release)
+# Building NYX 0.10.0 — Operation Nocturne (qualification candidate)
+
+Current source: `com.nyx.ai`, versionCode 28 / versionName 0.10.0, ARM64, compile/target API 37 and min API 26. Build with the pinned JDK 21, SDK, NDK and CMake as documented in [the build handoff](docs/CODEX_HANDOFF.md). Run `bash tools/build_release.sh --preflight`, then the coordinated build. The ordinary CI signer cannot produce a distribution candidate. The established signer, exact-APK device qualification and owner authorization remain required. See [Nocturne evidence and device checklist](docs/NOCTURNE.md).
+
+## Published PRISM history
+
+### Building NYX 0.9.3 — Project PRISM (published release)
 Current source: `com.nyx.ai`, versionCode 27 / versionName 0.9.3. All SDK/native/toolchain pins remain unchanged. Use the existing coordinated clean build and integrity gates. `--ci-ephemeral-signer` permits verification only and cannot package distribution files; the established signer remains mandatory for an upgrade APK. Never distribute the locally generated key's APK. The final clean network-enabled build passed in **2m 15s** with **1,251 JVM tests across 137 suites, zero failures/errors/skips**; both APKs use the established signer and pass 16 KB alignment. Published as [GitHub release v0.9.3](https://github.com/ShamelesAbyss/Nyx/releases/tag/v0.9.3).
 
 Run `python3 tools/check_prism_preservation.py`, `bash tools/prism_ui_host_tests.sh current NEW_OUTPUT_DIR` and `bash tools/console_ui_host_tests.sh current ANOTHER_NEW_OUTPUT_DIR` with ANDROID_HOME set. These opt-in runners temporarily generate isolated Robolectric tests, remove them on exit, and retain XML/screenshots. They do not change production dependencies or SDK policy. See [PRISM report](PRISM_IMPLEMENTATION_REPORT.md) for exact results, emulator acceptance and remaining physical-device gates. These commands do not publish or make an AAB.

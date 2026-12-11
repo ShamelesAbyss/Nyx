@@ -15,9 +15,9 @@ android {
         applicationId = "com.nyx.ai"
         minSdk = 26
         targetSdk = 37
-        // v0.9.1 shipped as 24; 22 would be a downgrade and could not install over it.
-        versionCode = 27
-        versionName = "0.9.3"
+        // PRISM shipped as 27. Nocturne must upgrade without replacing user data.
+        versionCode = 28
+        versionName = "0.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         ndk { abiFilters += "arm64-v8a" }

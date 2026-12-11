@@ -6,6 +6,7 @@ export PYTHONDONTWRITEBYTECODE=1
 MODE=${1:---preflight}
 OUT=${2:-verification-output/candidate}
 SIGNING=${3:-}
+DISTRIBUTION_APK=app/build/outputs/apk/release/nyx-owner-release.apk
 if [[ "$SIGNING" != "" && "$SIGNING" != "--ci-ephemeral-signer" ]]; then
   echo 'Unknown signing scope; use established local debug signer by default.' >&2; exit 2
 fi
@@ -50,15 +51,26 @@ preflight() {
   kotlinc -version
   java -version
 }
+sign_release() {
+  : "${ANDROID_HOME:?Set ANDROID_HOME to the pinned Android SDK}"
+  local bt="$ANDROID_HOME/build-tools/36.0.0"
+  local unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+  local store="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
+  [[ -s "$unsigned" && -s "$store" ]] || { echo 'Unsigned release APK or existing signing identity is missing.' >&2; exit 1; }
+  # Preserve the build's reproducible alignment; do not download, replace or regenerate an identity.
+  "$bt/zipalign" -c -P 16 4 "$unsigned"
+  "$bt/apksigner" sign --alignment-preserved true --ks "$store" --ks-key-alias androiddebugkey \
+    --ks-pass pass:android --key-pass pass:android --out "$DISTRIBUTION_APK" "$unsigned"
+}
 verify_built() {
   : "${ANDROID_HOME:?Set ANDROID_HOME to the SDK with Build Tools 36.0.0 and NDK 28.2.13676358}"
   local signer=()
   [[ "$SIGNING" == "" ]] || signer+=("$SIGNING")
   python3 tools/check_release_integrity.py --verify-artifacts \
-    --apk app/build/outputs/apk/debug/app-debug.apk \
+    --apk "$DISTRIBUTION_APK" \
     --android-test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
     --sdk-root "$ANDROID_HOME" --report-dir "$OUT/artifact-checks" "${signer[@]}"
-  python3 tools/check_release_integrity.py --apk app/build/outputs/apk/debug/app-debug.apk \
+  python3 tools/check_release_integrity.py --apk "$DISTRIBUTION_APK" \
     --delivery-file "$DELIVERY_APK" --delivery-file "$SOURCE_ZIP" --release-doc CHANGELOG.md
 }
 package_built() {
@@ -68,7 +80,7 @@ package_built() {
   [[ ! -e "$OUT" ]] || { echo "Refusing to overwrite output: $OUT" >&2; exit 1; }
   mkdir -p "$OUT"
   verify_built
-  cp app/build/outputs/apk/debug/app-debug.apk "$OUT/$DELIVERY_APK"
+  cp "$DISTRIBUTION_APK" "$OUT/$DELIVERY_APK"
   cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$OUT/$DELIVERY_TEST"
   cp "$NOTES_FILE" "$OUT/$NOTES_ASSET"
   local extras=("$NOTES_ASSET" "$EVIDENCE_ASSET")
@@ -101,8 +113,9 @@ case "$MODE" in
     : "${ANDROID_HOME:?Set ANDROID_HOME}"
     export CMAKE_BUILD_PARALLEL_LEVEL=2
     # All owners must finish edits and the shared-workspace build barrier must be released first.
-    ./gradlew --no-daemon --max-workers=2 --console=plain clean testDebugUnitTest assembleDebug assembleDebugAndroidTest \
-      :app:dependencies --configuration debugRuntimeClasspath 2>&1 | tee "$OUT/build-and-dependencies.log"
+    ./gradlew --no-daemon --max-workers=2 --console=plain clean testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease \
+      :app:dependencies --configuration releaseRuntimeClasspath 2>&1 | tee "$OUT/build-and-dependencies.log"
+    sign_release
     verify_built
     # Archive verification exercises source correspondence without delivering CI APKs.
     python3 tools/check_release_integrity.py --make-source "$OUT/verification-source.zip"

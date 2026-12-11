@@ -102,7 +102,7 @@ bash tools/build_release.sh --build "$BUILD_OUT"
 
 1. SDK-policy self-tests and JSON check.
 2. Release-checker self-tests and repository identity/source/notice gates.
-3. A clean `testDebugUnitTest assembleDebug assembleDebugAndroidTest` build.
+3. A clean `testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` build.
 4. Independent APK checks: package/version, min/target SDK, exact signer, ARM64 native libraries, 16 KB ZIP alignment, and 16 KB ELF LOAD alignment.
 5. A source-archive correspondence check.
 
@@ -116,8 +116,8 @@ The driver ultimately runs:
 
 ```bash
 ./gradlew --no-daemon --max-workers=2 --console=plain \
-  clean testDebugUnitTest assembleDebug assembleDebugAndroidTest \
-  :app:dependencies --configuration debugRuntimeClasspath
+  clean testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease \
+  :app:dependencies --configuration releaseRuntimeClasspath
 ```
 
 `assembleDebugAndroidTest` compiles the instrumentation APK; it does not run physical-device instrumentation. Do not describe a compiled instrumentation APK as executed device acceptance.
@@ -138,7 +138,7 @@ $HOME/.android/debug.keystore
 
 On the original Manus host this was `/home/ubuntu/.android/debug.keystore`. The certificate SHA-256 is the established value in section 1. The keystore is not tracked in Git and is excluded from the source archive by `tools/check_release_integrity.py`.
 
-The debug variant has no explicit `signingConfig` block in `app/build.gradle.kts`; AGP's default debug signing configuration reads this file. The release workflow decodes the protected secret into the same path, so the existing build path produces the established signature.
+PRISM shipped the debug variant. Nocturne builds an unsigned non-debuggable release variant, then the coordinated build signs it with the existing alias using Build Tools 36.0.0, preserving alignment. The AGP debug and instrumentation variants are used for tests; the same certificate is checked independently on the distribution APK. The protected workflow proves the existing keystore matches before installing it at the same path.
 
 ### Signing check without making a release
 
@@ -202,9 +202,9 @@ After a build:
 ```bash
 BT="$ANDROID_HOME/build-tools/36.0.0"
 
-"$BT/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk | sed -n '1,6p'
-"$BT/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
-"$BT/zipalign" -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk
+"$BT/aapt2" dump badging app/build/outputs/apk/release/nyx-owner-release.apk | sed -n '1,6p'
+"$BT/apksigner" verify --print-certs app/build/outputs/apk/release/nyx-owner-release.apk
+"$BT/zipalign" -c -P 16 -v 4 app/build/outputs/apk/release/nyx-owner-release.apk
 ```
 
 The expected results are:
@@ -220,7 +220,7 @@ The checker provides the combined gate:
 
 ```bash
 python3 tools/check_release_integrity.py --verify-artifacts \
-  --apk app/build/outputs/apk/debug/app-debug.apk \
+  --apk app/build/outputs/apk/release/nyx-owner-release.apk \
   --android-test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
   --sdk-root "$ANDROID_HOME" \
   --report-dir "$HOME/nyx-artifact-checks"

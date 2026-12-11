@@ -445,6 +445,9 @@ def check_repository(root: Path) -> None:
 
 
 def parse_badging(text: str, expected_version: str, expected_code: int, instrumentation: bool = False) -> None:
+    if not instrumentation:
+        require(re.search(r"^application-debuggable(?:$|:)", text, re.M) is None,
+                "distribution APK is debuggable; build the non-debuggable release variant")
     package = re.findall(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", text, re.M)
     require(len(package) == 1, "missing/ambiguous aapt2 package metadata")
     expected = (
@@ -542,7 +545,7 @@ def verify_artifacts(args: argparse.Namespace) -> None:
     require(signers[0] == signers[1], "app and instrumentation APK signers differ")
     result = {"package": "com.nyx.ai", "versionCode": configured.version_code,
               "versionName": configured.version_name, "signerSha256": signers[0],
-              "signingScope": "ephemeral CI verification only" if args.ci_ephemeral_signer else "established debug distribution identity",
+              "signingScope": "ephemeral CI verification only" if args.ci_ephemeral_signer else "established Android certificate, non-debuggable release variant",
               "androidRuntime": "UNVERIFIED", "apkSha256": sha256(args.apk.read_bytes()),
               "androidTestApkSha256": sha256(args.android_test_apk.read_bytes())}
     (args.report_dir / "artifact-verification.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -623,6 +626,7 @@ def self_test() -> None:
 
     badging = "package: name='com.nyx.ai' versionCode='27' versionName='0.9.3'\nsdkVersion:'26'\ntargetSdkVersion:'37'\n"
     parse_badging(badging, "0.9.3", 27)
+    rejected(lambda: parse_badging(badging + "application-debuggable\n", "0.9.3", 27), "debuggable distribution APK")
     parse_badging(badging.replace("sdkVersion:", "minSdkVersion:"), "0.9.3", 27)
     parse_badging(badging.replace("name='com.nyx.ai' versionCode='27' versionName='0.9.3'",
         "name='com.nyx.ai.test' versionCode='' versionName=''"), "0.9.3", 27, instrumentation=True)
