@@ -23,5 +23,37 @@
       "app/src/test/java/com/nyx/ai/nativeinference/NativeSessionRuntimeTest.kt",
       "app/src/test/java/com/nyx/ai/nativeinference/NativeBedrockHostJniSmoke.kt"
     ]
+  },
+  "app/src/main/java/com/nyx/ai/ollama/OllamaDiscovery.kt": {
+    "milestone": "M4",
+    "scope": "Distinguish incomplete, failed and incompatible Termux or PRoot probes from a missing executable",
+    "sha256": "bf623f0c68e52204787bec411764c67305e7b61c6cf02b466e59309fd72b1670",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/ollama/OllamaDiscoveryTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/ollama/OllamaProcess.kt": {
+    "milestone": "M4",
+    "scope": "Distinguish incomplete, failed and incompatible Termux or PRoot probes from a missing executable",
+    "sha256": "36e8003721f47a4d3e52efdec6a0686035210f1ce2459ed25e43b90cbfb8c233",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/ollama/OllamaDiscoveryTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/ollama/OllamaServerManager.kt": {
+    "milestone": "M4",
+    "scope": "Distinguish incomplete, failed and incompatible Termux or PRoot probes from a missing executable",
+    "sha256": "97a4a2816f36fb224c182ada386f2b5bfaa524556cd975f6def62d3e5a605bca",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/ollama/OllamaDiscoveryTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/terminal/EnvironmentCapabilities.kt": {
+    "milestone": "M4",
+    "scope": "Distinguish incomplete, failed and incompatible Termux or PRoot probes from a missing executable",
+    "sha256": "be9a54e0a2ca75936594a44b1fd5d153f6958c16bc7eb27bf3a1a4876fa311e3",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/terminal/EnvironmentCapabilitiesTest.kt"
+    ]
   }
 }

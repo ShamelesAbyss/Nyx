@@ -363,10 +363,7 @@ class OllamaServerManager(
             } else {
                 OllamaServerStatus.STARTING
             }
-            selected == null -> OllamaLifecyclePolicy.nextState(
-                OllamaServerStatus.STOPPED,
-                OllamaLifecycleEvent.DETECTED_MISSING,
-            )
+            selected == null -> discovery.unavailableStatus
             !selected.detection.compatible -> OllamaServerStatus.INCOMPATIBLE
             else -> OllamaLifecyclePolicy.nextState(
                 OllamaServerStatus.STOPPED,
@@ -488,7 +485,7 @@ class OllamaServerManager(
         val plan = OllamaLifecyclePolicy.planStart(
             endpointLoopback = OllamaProcess.isLoopbackEndpoint(endpoint),
             apiHealthy = apiHealthy,
-            installed = detection.installed,
+            installed = detection.installed && detection.compatible,
             savedPid = saved?.pid,
             ownership = snapshot.ownership,
         )
@@ -518,7 +515,7 @@ class OllamaServerManager(
 
             OllamaStartDecision.INSTALL_REQUIRED -> {
                 val incompatible = selected != null && !selected.detection.compatible
-                val probeFailed = selected == null && detection.error.isNotBlank()
+                val probeFailed = selected == null && discovery.unavailableStatus == OllamaServerStatus.ERROR
                 update {
                     it.copy(
                         status = if (incompatible) {
@@ -531,7 +528,7 @@ class OllamaServerManager(
                         pid = null,
                         models = emptyList(),
                         startedByNyx = false,
-                        message = if (probeFailed || incompatible) discovery.detail else plan.reason,
+                        message = discovery.detail,
                         logTail = snapshot.logTail,
                         target = selected?.target ?: target,
                         installations = discovery.installations,
@@ -1162,10 +1159,25 @@ class OllamaServerManager(
 
     private suspend fun probeInstallation(at: OllamaTarget): OllamaInstallation {
         val result = execute(at, OllamaProcess.detectScript(), DETECT_TIMEOUT_SECONDS)
-        var detection = OllamaProcess.parseDetection(result.stdout, at)
-        if (!detection.installed && !result.isSuccess && result.kind != TerminalResultKind.PROCESS_EXIT) {
-            detection = detection.copy(error = failureDetail(result).take(300))
-        }
+        val detection = OllamaProcess.parseCompletedDetection(
+            stdout = result.stdout,
+            target = at,
+            completed = result.isSuccess,
+            failure = when (result.kind) {
+                TerminalResultKind.SUCCEEDED -> ""
+                TerminalResultKind.TERMUX_NOT_INSTALLED ->
+                    "Open Termux in the same Android profile as NYX, then refresh detection."
+                TerminalResultKind.PERMISSION_REQUIRED ->
+                    "Grant NYX permission to run commands in Android settings and enable allow-external-apps in Termux."
+                TerminalResultKind.PROOT_DISTRO_UNAVAILABLE ->
+                    "Verify the Debian guest from the Termux host, then refresh detection."
+                TerminalResultKind.TERMUX_INFRASTRUCTURE_ERROR ->
+                    "${failureDetail(result)}. Check that Termux has allow-external-apps=true, then refresh detection."
+                TerminalResultKind.TIMEOUT ->
+                    "The detection command timed out. Open Termux to check that this environment responds, then refresh."
+                else -> failureDetail(result)
+            },
+        )
         return OllamaInstallation(at, detection)
     }
 
@@ -1186,7 +1198,7 @@ class OllamaServerManager(
         val status = when {
             apiHealthy -> OllamaServerStatus.RUNNING
             verifiedDetachedSession -> OllamaServerStatus.STARTING
-            selected == null -> OllamaServerStatus.NOT_INSTALLED
+            selected == null -> plan.unavailableStatus
             !selected.detection.compatible -> OllamaServerStatus.INCOMPATIBLE
             snapshot?.ownership == OllamaOwnership.OWNED ->
                 if (ownedNotReadyStatus(snapshot.uptimeMillis) == OllamaServerStatus.ERROR) {

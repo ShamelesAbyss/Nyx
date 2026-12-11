@@ -51,7 +51,15 @@ data class OllamaDiscoveryPlan(
     val installations: List<OllamaInstallation> = emptyList(),
     val selected: OllamaInstallation? = null,
     val detail: String = "",
-)
+) {
+    /** A missing answer is never evidence that the binary is absent. */
+    val unavailableStatus: OllamaServerStatus
+        get() = if (installations.any { !it.detection.installed && it.detection.error.isNotBlank() }) {
+            OllamaServerStatus.ERROR
+        } else {
+            OllamaServerStatus.NOT_INSTALLED
+        }
+}
 
 /**
  * Deterministic target selection.
@@ -66,7 +74,8 @@ object OllamaDiscovery {
         preferredEnvironment: TerminalEnvironment = TerminalEnvironment.TERMUX_HOST,
         preferredGuest: String? = null,
     ): OllamaDiscoveryPlan {
-        val candidates = installations.filter { it.detection.installed && it.target.valid }
+        val observations = installations.filter { it.target.valid }
+        val candidates = observations.filter { it.detection.installed }
         val compatible = candidates.filter { it.detection.compatible }
         val preferredGuestTarget = preferredGuest
             ?.takeIf { preferredEnvironment == TerminalEnvironment.DEBIAN_PROOT }
@@ -79,15 +88,17 @@ object OllamaDiscovery {
             ?: candidates.firstOrNull { it.target.isHost }
             ?: candidates.firstOrNull()
 
+        val failed = observations.firstOrNull { !it.detection.installed && it.detection.error.isNotBlank() }
         val detail = when {
-            selected == null && installations.any { it.detection.error.isNotBlank() } ->
-                installations.first { it.detection.error.isNotBlank() }.detection.error
+            selected == null && failed != null ->
+                "Could not check Ollama in ${failed.target.label}: ${failed.detection.error}"
             selected == null -> "Ollama is not installed on the Termux host or any verified PRoot guest."
             !selected.detection.compatible ->
-                "Ollama was found in ${selected.target.label} but the binary could not identify itself. " +
-                    "Reinstall it for this device architecture (${selected.detection.architecture.ifBlank { "unknown" }})."
+                "Ollama was found in ${selected.target.label} but could not run there " +
+                    "(${selected.detection.architecture.ifBlank { "unknown architecture" }}). " +
+                    selected.detection.error.ifBlank { "Check executable permissions and architecture." }
             else -> "Using Ollama ${selected.detection.version.ifBlank { "installed" }} from ${selected.target.label}."
         }
-        return OllamaDiscoveryPlan(candidates, selected, detail)
+        return OllamaDiscoveryPlan(observations, selected, detail)
     }
 }

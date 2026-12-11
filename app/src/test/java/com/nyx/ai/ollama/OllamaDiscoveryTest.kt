@@ -90,6 +90,69 @@ class OllamaDiscoveryTest {
     }
 
     @Test
+    fun `failed transport is not an installation verdict even with partial success-looking output`() {
+        val target = OllamaTarget.HOST
+        val detection = OllamaProcess.parseCompletedDetection(
+            "NYX_OLLAMA_INSTALLED=0",
+            target,
+            completed = false,
+            failure = "Grant NYX permission to run commands in Termux.",
+        )
+        val plan = OllamaDiscovery.choose(listOf(OllamaInstallation(target, detection)))
+
+        assertNull(plan.selected)
+        assertEquals(OllamaServerStatus.ERROR, plan.unavailableStatus)
+        assertEquals("Could not check Ollama in Termux host: Grant NYX permission to run commands in Termux.", plan.detail)
+        assertEquals(listOf(target), plan.installations.map { it.target })
+    }
+
+    @Test
+    fun `missing marker and truncated runnable report are not treated as installed or missing`() {
+        val target = OllamaTarget.HOST
+        for (stdout in listOf("", "NYX_OLLAMA_INSTALLED=1\nNYX_OLLAMA_PATH=/usr/bin/ollama",
+            "NYX_OLLAMA_INSTALLED=1\nNYX_OLLAMA_PATH=/usr/bin/ollama\nNYX_OLLAMA_COMPATIBLE=1")) {
+            val detection = OllamaProcess.parseCompletedDetection(stdout, target, completed = true, failure = "")
+            val plan = OllamaDiscovery.choose(listOf(OllamaInstallation(target, detection)))
+            assertNull(plan.selected)
+            assertEquals(OllamaServerStatus.ERROR, plan.unavailableStatus)
+        }
+    }
+
+    @Test
+    fun `a completed missing marker is distinct from a failed guest probe`() {
+        val host = OllamaTarget.HOST
+        val guest = OllamaTarget.guest("debian")!!
+        val missing = OllamaInstallation(host, OllamaProcess.parseCompletedDetection(
+            "NYX_OLLAMA_INSTALLED=0", host, completed = true, failure = "",
+        ))
+        val failed = OllamaInstallation(guest, OllamaProcess.parseCompletedDetection(
+            "", guest, completed = false, failure = "Guest did not answer.",
+        ))
+
+        assertEquals(OllamaServerStatus.NOT_INSTALLED, OllamaDiscovery.choose(listOf(missing)).unavailableStatus)
+        val plan = OllamaDiscovery.choose(listOf(missing, failed))
+        assertEquals(OllamaServerStatus.ERROR, plan.unavailableStatus)
+        assertTrue(plan.detail.contains("Debian guest"))
+        assertEquals(listOf(missing, failed), plan.installations)
+    }
+
+    @Test
+    fun `a failed host probe does not hide an independently verified guest`() {
+        val host = OllamaTarget.HOST
+        val guest = OllamaTarget.guest("debian")!!
+        val failed = OllamaInstallation(host, OllamaProcess.parseCompletedDetection(
+            "", host, completed = false, failure = "Permission denied.",
+        ))
+        val verified = OllamaInstallation(guest, OllamaProcess.parseCompletedDetection(
+            "NYX_OLLAMA_INSTALLED=1\nNYX_OLLAMA_PATH=/usr/bin/ollama\n" +
+                "NYX_OLLAMA_COMPATIBLE=1\nNYX_OLLAMA_VERSION=1.2.3",
+            guest, completed = true, failure = "",
+        ))
+
+        assertEquals(verified, OllamaDiscovery.choose(listOf(failed, verified)).selected)
+    }
+
+    @Test
     fun `guest target validates aliases and keeps environment identity separate`() {
         assertNull(OllamaTarget.guest("bad alias"))
         val guest = OllamaTarget.guest("debian")!!

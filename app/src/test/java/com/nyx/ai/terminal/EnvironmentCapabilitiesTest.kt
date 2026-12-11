@@ -4,7 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 
 class EnvironmentCapabilitiesTest {
 
@@ -170,6 +174,42 @@ class EnvironmentCapabilitiesTest {
             ),
             CapabilityProbe.TOOL_NAMES,
         )
+    }
+
+    @Test
+    fun `executed shell probe keeps failed version commands unavailable with evidence`() {
+        assumeTrue(File("/bin/sh").canExecute())
+        val fixture = Files.createTempDirectory("nyx-capabilities").toFile()
+        try {
+            fun executable(name: String, body: String) {
+                val tool = File(fixture, name)
+                tool.writeText("#!/bin/sh\n$body\n")
+                check(tool.setExecutable(true))
+            }
+            executable("git", "printf 'git version 9.9\\n'; exit 22")
+            executable("java", "printf 'Permission denied\\n'; exit 126")
+            executable("javac", "printf 'javac 21\\n'; exit 0")
+            val process = ProcessBuilder("/bin/sh", "-c", CapabilityProbe.script())
+                .directory(fixture)
+                .redirectErrorStream(true)
+                .redirectOutput(File(fixture, "result"))
+                .apply { environment()["PATH"] = "${fixture.absolutePath}:/usr/bin:/bin" }
+                .start()
+            try {
+                assertTrue("fixture shell did not finish", process.waitFor(15, TimeUnit.SECONDS))
+                assertEquals(0, process.exitValue())
+                val caps = parse(File(fixture, "result").readText())
+                assertEquals(CapabilityState.INCOMPATIBLE, caps.stateOf("git"))
+                assertEquals("version probe exited 22: git version 9.9", caps.tools["git"]?.detail)
+                assertEquals(CapabilityState.PERMISSION_DENIED, caps.stateOf("java"))
+                assertEquals(CapabilityState.VERIFIED, caps.stateOf("javac"))
+                assertEquals("javac 21", caps.tools["javac"]?.version)
+            } finally {
+                if (process.isAlive) process.destroyForcibly()
+            }
+        } finally {
+            fixture.deleteRecursively()
+        }
     }
 
     @Test

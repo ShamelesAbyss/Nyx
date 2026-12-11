@@ -250,6 +250,41 @@ object OllamaProcess {
         return OllamaDetection(installed, path, version, error, target, architecture, compatible)
     }
 
+    /**
+     * Managed discovery requires a successful terminal callback and explicit markers from the
+     * fixed probe. A failed dispatch or truncated output cannot prove absence or compatibility.
+     */
+    fun parseCompletedDetection(
+        stdout: String,
+        target: OllamaTarget,
+        completed: Boolean,
+        failure: String,
+    ): OllamaDetection {
+        fun unavailable(detail: String) = OllamaDetection(
+            installed = false,
+            error = detail.take(MAX_ERROR_CHARS),
+            target = target,
+            compatible = false,
+        )
+
+        if (!completed) return unavailable(failure.ifBlank { "Termux did not complete the detection command." })
+        val result = parseDetection(stdout, target)
+        return when (markerValue(stdout, "NYX_OLLAMA_INSTALLED")) {
+            "0" -> result.copy(compatible = false)
+            "1" -> {
+                val compatible = markerValue(stdout, "NYX_OLLAMA_COMPATIBLE")
+                if (result.path == null || compatible !in setOf("0", "1") ||
+                    (compatible == "1" && result.version.isBlank())
+                ) {
+                    unavailable("The detection command returned incomplete installation evidence. Refresh Termux detection and retry.")
+                } else {
+                    result
+                }
+            }
+            else -> unavailable("The detection command returned no installation result. Refresh Termux detection and retry.")
+        }
+    }
+
     fun parseStartOutcome(stdout: String): OllamaStartOutcome {
         val started = markerValue(stdout, "NYX_OLLAMA_START") == "1"
         val duplicate = markerValue(stdout, "NYX_OLLAMA_DUPLICATE") == "1"

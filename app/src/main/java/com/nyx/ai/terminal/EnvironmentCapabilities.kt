@@ -281,11 +281,12 @@ object CapabilityProbe {
             emit "${'$'}_name" INCOMPATIBLE "${'$'}_path" "${'$'}(classify_origin "${'$'}_path")" ''; return 0
           fi
           _origin=${'$'}(classify_origin "${'$'}_path")
+          _status=0
           if [ "${'$'}_name" = sh ]; then
             # The shell running this probe has no portable version flag; its path is the evidence.
             _out=
           else
-            _out=${'$'}("${'$'}_path" ${'$'}(version_args "${'$'}_name") </dev/null 2>&1)
+            _out=${'$'}("${'$'}_path" ${'$'}(version_args "${'$'}_name") </dev/null 2>&1) || _status=${'$'}?
           fi
           case "${'$'}_out" in
             *"Permission denied"*|*"permission denied"*|*EACCES*|*"Operation not permitted"*)
@@ -299,6 +300,11 @@ object CapabilityProbe {
           esac
           if [ "${'$'}NYX_ENV_KIND" != termux_host ] && [ "${'$'}_origin" = GUEST_INHERITED_TERMUX ]; then
             emit "${'$'}_name" INCOMPATIBLE "${'$'}_path" "${'$'}_origin" 'inherited Termux binary; install the guest-native package'
+            return 0
+          fi
+          if [ "${'$'}_status" -ne 0 ]; then
+            _detail=${'$'}(first_line "${'$'}_out")
+            emit "${'$'}_name" INCOMPATIBLE "${'$'}_path" "${'$'}_origin" "version probe exited ${'$'}_status${'$'}{_detail:+: ${'$'}_detail}"
             return 0
           fi
           emit "${'$'}_name" VERIFIED "${'$'}_path" "${'$'}_origin" "${'$'}(first_line "${'$'}_out")"
