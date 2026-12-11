@@ -80,8 +80,14 @@ class BedrockFixedDevelopmentTest {
 
     @Test fun realKotlinCompilationBehavioralRepairAndApprovedSnapshotUseProductionTools() = runBlocking {
         val compiler = Path.of((System.getenv("NYX_KOTLINC") ?: System.getProperty("bedrock.kotlin.compiler") ?: "/tmp/nyx-toolchain-tests/kotlin-home/bin/kotlinc"))
-        val java = Path.of("/usr/lib/jvm/java-21-openjdk-amd64/bin/java")
-        assumeTrue(Files.isExecutable(compiler) && Files.isExecutable(java))
+        val executable = if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java"
+        val java = Path.of(System.getProperty("java.home"), "bin", executable)
+        val toolsPresent = Files.isExecutable(compiler) && Files.isExecutable(java)
+        if (System.getenv("NYX_KOTLINC") != null) {
+            assertTrue("Configured Kotlin compiler or current JVM launcher is not executable", toolsPresent)
+        } else {
+            assumeTrue("Set NYX_KOTLINC to run real fixed-development acceptance", toolsPresent)
+        }
         val root = Files.createTempDirectory("bedrock-fixed-kotlin-")
         try {
             val original = "fun answer(): Int = 41\n"

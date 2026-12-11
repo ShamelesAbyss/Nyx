@@ -1,0 +1,61 @@
+name: Nocturne host acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/nocturne-host-acceptance.yml
+      - 'app/src/main/java/com/nyx/ai/workbench/**'
+      - 'app/src/main/java/com/nyx/ai/network/**'
+      - 'app/src/main/java/com/nyx/ai/terminal/**'
+      - 'app/src/main/java/com/nyx/ai/development/**'
+      - 'app/src/main/java/com/nyx/ai/autonomy/**'
+      - 'app/src/test/java/com/nyx/ai/**'
+      - settings.gradle.kts
+      - tools/check_host_acceptance.py
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/nocturne-host-acceptance.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-provider: basic
+          cache-read-only: true
+          validate-wrappers: true
+          dependency-graph: disabled
+          build-scan-publish: false
+      - name: Install pinned SDK and Kotlin tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          bash tools/setup_ci_kotlin.sh "$RUNNER_TEMP/nyx-kotlin-2.2.10"
+      - name: Run previously skipped host end-to-end checks
+        env:
+          NYX_KOTLINC: ${{ runner.temp }}/nyx-kotlin-2.2.10/kotlinc/bin/kotlinc
+          NYX_REAL_NETWORK_TEST: '1'
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 :app:testDebugUnitTest \
+            --tests '*BedrockFixedDevelopmentTest.realKotlinCompilationBehavioralRepairAndApprovedSnapshotUseProductionTools' \
+            --tests '*ResearchRealNetworkTest' \
+            --tests '*WorkbenchAcceptanceTest.publicSourcesToCitedReportAndValidatedFormats'
+          python3 tools/check_host_acceptance.py app/build/test-results/testDebugUnitTest
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        if: always()
+        with:
+          name: nocturne-host-acceptance
+          path: app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 7
