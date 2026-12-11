@@ -42,9 +42,9 @@ class VerificationTest {
 
     @Test
     fun `checksum evidence compares exact hex`() = runBlocking {
-        val spec = EvidenceSpec(EvidenceKind.CHECKSUM_SHA256, target = "a.apk", expected = "abc123")
-        val good = ObservationBundle(checksum = { "ABC123" })
-        val bad = ObservationBundle(checksum = { "def456" })
+        val spec = EvidenceSpec(EvidenceKind.CHECKSUM_SHA256, target = "a.apk", expected = "ab".repeat(32))
+        val good = ObservationBundle(checksum = { "AB".repeat(32) })
+        val bad = ObservationBundle(checksum = { "de".repeat(32) })
         assertTrue(TaskVerifier.verify(specs(spec), good).passed)
         assertFalse(TaskVerifier.verify(specs(spec), bad).passed)
     }
@@ -80,6 +80,60 @@ class VerificationTest {
         val parsed = EvidenceSpecParser.parse(raw)
         assertEquals(1, parsed.size)
         assertEquals(EvidenceKind.EXIT_CODE, parsed.single().kind)
+    }
+
+    @Test
+    fun `durable verification fails closed instead of discarding malformed checks`() {
+        val bad = listOf(
+            "not JSON",
+            """{"specs":null}""",
+            """{"unexpected":[]}""",
+            """{"specs":[{"kind":"unknown"}]}""",
+            """[{"kind":"output_not_contains","expected":" "}]""",
+            """[{"kind":"exit_code","expected":"no"},{"kind":"exit_code","expected":"0"}]""",
+            """[{"kind":"checksum_sha256","target":"project.txt","expected":"abcd"}]""",
+            List(9) { """{"kind":"exit_code","expected":"0"}""" }.joinToString(",", "[", "]"),
+        )
+        bad.forEach {
+            try {
+                EvidenceSpecParser.parseForExecution(it)
+                org.junit.Assert.fail("Malformed check was accepted: $it")
+            } catch (_: IllegalStateException) { }
+        }
+        assertTrue(EvidenceSpecParser.parseForExecution("""{"results":[]}""").isEmpty())
+        assertTrue(EvidenceSpecParser.parseForExecution(null).isEmpty())
+        assertEquals("0", EvidenceSpecParser.parseForExecution(
+            """{"specs":[{"kind":"exit_code","expected":"0"}],"results":[]}"""
+        ).single().expected)
+    }
+
+    @Test
+    fun `recording failed verification preserves legacy declarations for resume`() = runBlocking {
+        val old = """[{"kind":"exit_code","expected":"0"}]"""
+        val checks = EvidenceSpecParser.parseForExecution(old)
+        val report = TaskVerifier.verify(checks, ObservationBundle(exitCode = 1))
+        assertFalse(report.passed)
+        val persisted = EvidenceSpecParser.persistReport(checks, report)
+        assertEquals(checks, EvidenceSpecParser.parseForExecution(persisted))
+        assertFalse(TaskVerifier.verify(EvidenceSpecParser.parseForExecution(persisted),
+            ObservationBundle(agentOutput = "claim of success")).passed)
+    }
+
+    @Test
+    fun `invalid exit expectations never turn into a success expectation`() = runBlocking {
+        listOf(null, "", "true", "99999999999").forEach { expected ->
+            val report = TaskVerifier.verify(specs(EvidenceSpec(EvidenceKind.EXIT_CODE, expected = expected)),
+                ObservationBundle(exitCode = 0))
+            assertFalse(report.passed)
+        }
+    }
+
+    @Test
+    fun `absence requires an observed process rather than empty model output`() = runBlocking {
+        val check = EvidenceSpec(EvidenceKind.OUTPUT_NOT_CONTAINS, expected = "error")
+        assertFalse(TaskVerifier.verify(specs(check), ObservationBundle(agentOutput = "no errors")).passed)
+        assertTrue(TaskVerifier.verify(specs(check), ObservationBundle(exitCode = 0, stdout = "done")).passed)
+        assertFalse(TaskVerifier.verify(specs(check), ObservationBundle(exitCode = 0, stderr = "ERROR")).passed)
     }
 
     @Test

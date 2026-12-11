@@ -1,0 +1,27 @@
+{
+  "app/src/main/java/com/nyx/ai/autonomy/ObjectiveExecutionEngine.kt": {
+    "milestone": "M3",
+    "scope": "Require verifiable persisted checks before tool work and retain them in reports",
+    "sha256": "c97346b0ce334ea02c2dbbf115e361b10bfd11c60806f172e299c582fba44b1c",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/autonomy/VerificationTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/autonomy/Verification.kt": {
+    "milestone": "M3",
+    "scope": "Reject malformed restored checks and unobserved absence; preserve legacy check arrays",
+    "sha256": "248171c85ae7d618c3e2357ff9dd863960ce111edc993a661dd8ee802539632d",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/autonomy/VerificationTest.kt"
+    ]
+  },
+  "app/src/main/java/com/nyx/ai/nativeinference/NativeSessionRuntime.kt": {
+    "milestone": "M2",
+    "scope": "Fence native stop and unload against already queued model requests",
+    "sha256": "2f9087a5ba45e7128680cffaa62b7291bff3683bed6f60e6a63a190e055e6b48",
+    "tests": [
+      "app/src/test/java/com/nyx/ai/nativeinference/NativeSessionRuntimeTest.kt",
+      "app/src/test/java/com/nyx/ai/nativeinference/NativeBedrockHostJniSmoke.kt"
+    ]
+  }
+}

@@ -99,6 +99,65 @@ class NativeSessionRuntimeTest {
         } finally { gate.release.countDown(); runtime.unload() }
     } }
 
+    @Test(timeout = 15000) fun explicitStopInvalidatesQueuedLoadsAndGenerationsWithoutPoisoningNewWork() =
+        NativeBedrockFixture.directory { directory -> runBlocking {
+            val active = NativeBedrockFixture.model(directory, "active.gguf")
+            val queued = NativeBedrockFixture.model(directory, "queued.gguf")
+            val backend = FakeBackend()
+            val runtime = runtime(backend)
+            val gate = Gate()
+            backend.generationAction = { gate.enterAndWait(); "old answer" }
+            val first = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { generate(runtime, active) }
+            gate.awaitEntered()
+            try {
+                val queuedGeneration = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { generate(runtime, queued) }
+                val queuedLoad = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { runtime.load(queued.path, options) }
+                assertFalse(queuedGeneration.isCompleted)
+                assertFalse(queuedLoad.isCompleted)
+
+                runtime.cancel()
+                backend.generationAction = null
+                val fresh = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { generate(runtime, active) }
+                gate.release.countDown()
+
+                expectCancellation { first.await() }
+                expectCancellation { queuedGeneration.await() }
+                expectCancellation { queuedLoad.await() }
+                assertEquals("fake", fresh.await())
+                assertEquals(1, backend.loadCalls.get())
+                assertEquals(2, backend.generateCalls.get())
+                assertEquals(active.path, runtime.status.value.modelPath)
+                assertEquals(NativePhase.READY, runtime.status.value.phase)
+            } finally { gate.release.countDown(); runtime.unload() }
+        } }
+
+    @Test(timeout = 15000) fun unloadingWhileRequestsWaitDoesNotMomentarilyLoadTheQueuedModel() =
+        NativeBedrockFixture.directory { directory -> runBlocking {
+            val active = NativeBedrockFixture.model(directory, "active.gguf")
+            val queued = NativeBedrockFixture.model(directory, "queued.gguf")
+            val backend = FakeBackend()
+            val runtime = runtime(backend)
+            val gate = Gate()
+            backend.generationAction = { gate.enterAndWait(); "old answer" }
+            val first = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { generate(runtime, active) }
+            gate.awaitEntered()
+            try {
+                val queuedLoad = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { runtime.load(queued.path, options) }
+                val unload = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { runtime.unload() }
+                assertFalse(queuedLoad.isCompleted)
+                assertFalse(unload.isCompleted)
+                gate.release.countDown()
+
+                expectCancellation { first.await() }
+                expectCancellation { queuedLoad.await() }
+                unload.await()
+                assertEquals(1, backend.loadCalls.get())
+                assertEquals(1, backend.generateCalls.get())
+                assertEquals(NativePhase.UNLOADED, runtime.status.value.phase)
+                assertNull(runtime.currentOptions)
+            } finally { gate.release.countDown(); runtime.unload() }
+        } }
+
     @Test(timeout = 15000) fun stopAtFinalLoadReturnCannotBecomeANewGenerationEpoch() = NativeBedrockFixture.directory { directory -> runBlocking {
         val file = NativeBedrockFixture.model(directory)
         val backend = FakeBackend()

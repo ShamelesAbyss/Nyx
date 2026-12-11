@@ -52,15 +52,19 @@ internal class NativeSessionRuntime(
     @Volatile private var loadedOptions: InferenceOptions? = null
     @Volatile private var libraryLoaded = false
     private val cancellationEpoch = AtomicLong()
+    // Serialize epoch transitions and the corresponding JNI flag changes, not native work.
+    private val operationFence = Any()
     val currentOptions: InferenceOptions? get() = loadedOptions
 
     fun cancel() {
-        cancellationEpoch.incrementAndGet()
-        if (libraryLoaded) backend.cancel()
+        synchronized(operationFence) {
+            cancellationEpoch.incrementAndGet()
+            if (libraryLoaded) backend.cancel()
+        }
     }
 
-    suspend fun load(modelPath: String, options: InferenceOptions): NativeRuntimeStatus = withContext(Dispatchers.IO) {
-        mutex.withLock { loadLocked(modelPath, options, cancellationEpoch.get()) }
+    suspend fun load(modelPath: String, options: InferenceOptions): NativeRuntimeStatus = ioRequest { requestEpoch ->
+        mutex.withLock { loadLocked(modelPath, options, requestEpoch) }
     }
     suspend fun unload() {
         cancel()
@@ -72,7 +76,8 @@ internal class NativeSessionRuntime(
         options: InferenceOptions,
         generation: NativeGenerationOptions,
         onToken: (String) -> Unit,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = ioRequest { requestEpoch ->
+        checkCancellation(requestEpoch)
         require(messages.isNotEmpty() && messages.size <= 256) { "Use 1..256 chat messages" }
         var inputBytes = 0L
         for (message in messages) {
@@ -82,8 +87,7 @@ internal class NativeSessionRuntime(
         }
         require(generation.maxOutputTokens in 1..4096)
         mutex.withLock {
-            // One request lifetime, including cached/load setup and generation. Never resnapshot after load.
-            val requestEpoch = cancellationEpoch.get()
+            // One request lifetime includes both setup and generation.
             loadLocked(modelPath, options, requestEpoch)
             checkCancellation(requestEpoch)
             val callerContext = currentCoroutineContext()
@@ -119,6 +123,13 @@ internal class NativeSessionRuntime(
                 )
             }
         }
+    }
+
+    private suspend fun <T> ioRequest(block: suspend (requestEpoch: Long) -> T): T {
+        // Capture before dispatch or the mutex wait. Stop invalidates already submitted work,
+        // including queued requests that have not called JNI yet.
+        val requestEpoch = cancellationEpoch.get()
+        return withContext(Dispatchers.IO) { block(requestEpoch) }
     }
 
     private suspend fun loadLocked(modelPath: String, options: InferenceOptions, requestEpoch: Long): NativeRuntimeStatus {
@@ -182,9 +193,12 @@ internal class NativeSessionRuntime(
     private suspend fun <T> blockingOperation(requestEpoch: Long, block: () -> T): T = coroutineScope {
         backend.ensureLibrary()
         libraryLoaded = true
-        checkCancellation(requestEpoch)
-        backend.beginOperation()
-        if (cancellationEpoch.get() != requestEpoch) backend.cancel()
+        val callerContext = currentCoroutineContext()
+        synchronized(operationFence) {
+            callerContext.ensureActive()
+            if (cancellationEpoch.get() != requestEpoch) throw CancellationException("Native inference cancelled")
+            backend.beginOperation()
+        }
         checkCancellation(requestEpoch)
         var worker: Job? = null
         val result = try {

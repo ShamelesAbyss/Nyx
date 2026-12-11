@@ -34,57 +34,61 @@ private val prismIcons = listOf(Icons.Rounded.ChatBubbleOutline, Icons.Rounded.M
     val saved = rememberSaveableStateHolder()
     val destination = PrismDestination.entries[selected.coerceIn(0, 8)]
     PrismTheme(destination) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val expanded = maxWidth >= 840.dp
-            val largeText = LocalDensity.current.fontScale >= 1.3f
-            val primary = if (largeText) listOf(0, 3) else listOf(0, 1, 3)
-            Scaffold(modifier = Modifier.imePadding(), containerColor = PrismObsidian, contentWindowInsets = WindowInsets.safeDrawing,
-                bottomBar = {
-                    if (!expanded) NavigationBar(modifier = Modifier.heightIn(min = if (largeText) 104.dp else 80.dp), containerColor = PrismSurface) {
-                        primary.forEach { index ->
-                            val section = PrismDestination.entries[index]
-                            NavigationBarItem(selected = selected == index, onClick = { onSelect(index) },
-                                modifier = Modifier.testTag("prism_nav_${section.title}"),
-                                icon = { Icon(prismIcons[index], contentDescription = section.title) },
-                                label = { Text(section.title, fontSize = 12.sp, maxLines = 2) }, alwaysShowLabel = true,
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = section.accent, selectedTextColor = section.accent,
-                                    indicatorColor = section.accent.copy(alpha = .12f)))
-                        }
-                        NavigationBarItem(selected = selected !in primary, onClick = { menuOpen = true },
-                            modifier = Modifier.testTag("prism_sections"), icon = { Icon(Icons.Rounded.MoreHoriz, "All sections") },
-                            label = { Text("Sections", fontSize = 12.sp) }, alwaysShowLabel = true)
-                    }
-                }) { padding ->
-                Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                    if (expanded) NavigationRail(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).testTag("prism_rail"), containerColor = PrismSurface) {
-                        PrismText("NYX", color = PrismBrand, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
-                        PrismDestination.entries.forEachIndexed { index, section ->
-                            NavigationRailItem(selected = selected == index, onClick = { onSelect(index) },
-                                modifier = Modifier.testTag("prism_nav_${section.title}"),
-                                icon = { Icon(prismIcons[index], section.title) }, label = { Text(section.title, fontSize = 12.sp) }, alwaysShowLabel = true,
-                                colors = NavigationRailItemDefaults.colors(selectedIconColor = section.accent, selectedTextColor = section.accent,
-                                    indicatorColor = section.accent.copy(alpha = .12f)))
-                        }
-                    }
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painterResource(R.drawable.nyx_launcher), "NYX Eclipse", Modifier.size(36.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                PrismText(destination.title, color = destination.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                PrismText("${if (connected) "Connected" else "Not connected"} · ${model.ifBlank { "Select a model" }}",
-                                    color = PrismMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PrismFoldViewport(rememberPrismFold()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val expanded = maxWidth >= 840.dp
+                val density = LocalDensity.current
+                val largeText = density.fontScale >= 1.3f
+                val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+                val primary = if (largeText) listOf(0, 3) else listOf(0, 1, 3)
+                Scaffold(modifier = Modifier.imePadding(), containerColor = PrismObsidian, contentWindowInsets = WindowInsets.safeDrawing,
+                    bottomBar = {
+                        if (!expanded && !keyboardVisible) NavigationBar(modifier = Modifier.heightIn(min = if (largeText) 104.dp else 80.dp), containerColor = PrismSurface) {
+                            primary.forEach { index ->
+                                val section = PrismDestination.entries[index]
+                                NavigationBarItem(selected = selected == index, onClick = { onSelect(index) },
+                                    modifier = Modifier.testTag("prism_nav_${section.title}"),
+                                    icon = { Icon(prismIcons[index], contentDescription = section.title) },
+                                    label = { Text(section.title, fontSize = 12.sp, maxLines = 2) }, alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(selectedIconColor = section.accent, selectedTextColor = section.accent,
+                                        indicatorColor = section.accent.copy(alpha = .12f)))
                             }
-                            PrismTextButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("prism_sections_header")) { Text("Sections") }
+                            NavigationBarItem(selected = selected !in primary, onClick = { menuOpen = true },
+                                modifier = Modifier.testTag("prism_sections"), icon = { Icon(Icons.Rounded.MoreHoriz, "All sections") },
+                                label = { Text("Sections", fontSize = 12.sp) }, alwaysShowLabel = true)
                         }
-                        if (missionLabel.isNotBlank()) PrismTextButton(onClick = onMission,
-                            modifier = Modifier.fillMaxWidth().testTag("prism_open_mission")) {
-                            Icon(Icons.Rounded.Description, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                            PrismText(missionLabel, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            PrismText("View", fontSize = 12.sp)
+                    }) { padding ->
+                    Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                        if (expanded) NavigationRail(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).testTag("prism_rail"), containerColor = PrismSurface) {
+                            PrismText("NYX", color = PrismBrand, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                            PrismDestination.entries.forEachIndexed { index, section ->
+                                NavigationRailItem(selected = selected == index, onClick = { onSelect(index) },
+                                    modifier = Modifier.testTag("prism_nav_${section.title}"),
+                                    icon = { Icon(prismIcons[index], section.title) }, label = { Text(section.title, fontSize = 12.sp) }, alwaysShowLabel = true,
+                                    colors = NavigationRailItemDefaults.colors(selectedIconColor = section.accent, selectedTextColor = section.accent,
+                                        indicatorColor = section.accent.copy(alpha = .12f)))
+                            }
                         }
-                        Surface(Modifier.weight(1f).fillMaxWidth().testTag("prism_screen_${destination.title}"), color = PrismObsidian) {
-                            saved.SaveableStateProvider(selected) { content(selected) }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Image(painterResource(R.drawable.nyx_launcher), "NYX Eclipse", Modifier.size(36.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    PrismText(destination.title, color = destination.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    PrismText("${if (connected) "Connected" else "Not connected"} · ${model.ifBlank { "Select a model" }}",
+                                        color = PrismMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                PrismTextButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("prism_sections_header")) { Text("Sections") }
+                            }
+                            if (missionLabel.isNotBlank()) PrismTextButton(onClick = onMission,
+                                modifier = Modifier.fillMaxWidth().testTag("prism_open_mission")) {
+                                Icon(Icons.Rounded.Description, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                PrismText(missionLabel, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                PrismText("View", fontSize = 12.sp)
+                            }
+                            Surface(Modifier.weight(1f).fillMaxWidth().testTag("prism_screen_${destination.title}"), color = PrismObsidian) {
+                                saved.SaveableStateProvider(selected) { content(selected) }
+                            }
                         }
                     }
                 }

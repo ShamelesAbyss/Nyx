@@ -92,6 +92,69 @@ object EvidenceSpecParser {
             else parse(JSONArray(trimmed))
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * Disk-backed declarations are an execution gate. A malformed record must not
+     * silently become the weaker no-declared-evidence path.
+     */
+    fun parseForExecution(raw: String?): List<EvidenceSpec> {
+        if (raw == null) return emptyList()
+        val invalid = "Stored evidence is invalid; review or replan this task before retrying."
+        val array = try {
+            val record = raw.trim()
+            if (record.startsWith("{")) {
+                val obj = JSONObject(record)
+                // Older result-only records represent tasks that declared no checks.
+                if (!obj.has("specs")) {
+                    require(obj.length() == 1 && obj.opt("results") is JSONArray)
+                    return emptyList()
+                }
+                obj.getJSONArray("specs")
+            } else {
+                JSONArray(record)
+            }
+        } catch (_: Exception) {
+            throw IllegalStateException(invalid)
+        }
+        check(array.length() <= MAX_SPECS) { invalid }
+        return (0 until array.length()).map { index ->
+            val row = checkNotNull(array.optJSONObject(index)) { invalid }
+            fun field(name: String): String? =
+                if (!row.has(name) || row.isNull(name)) null else {
+                    val value = row.opt(name) as? String
+                    check(value != null && value.length <= MAX_FIELD_CHARS) { invalid }
+                    value
+                }
+            val kind = EvidenceKind.entries.firstOrNull { it.name.equals(field("kind"), ignoreCase = true) }
+            checkNotNull(kind) { invalid }
+            val spec = EvidenceSpec(kind, field("target"), field("expected"), field("description").orEmpty())
+            check(spec.validationProblem() == null) { invalid }
+            spec
+        }
+    }
+
+
+    /** Canonicalize verified declarations without discarding older bare-array records. */
+    fun persistReport(specs: List<EvidenceSpec>, report: VerificationReport): String =
+        JSONObject().put("specs", JSONArray().apply {
+            for (spec in specs) put(JSONObject()
+                .put("kind", spec.kind.name.lowercase())
+                .put("target", spec.target)
+                .put("expected", spec.expected)
+                .put("description", spec.description))
+        }).put("results", JSONArray(report.evidenceJson)).toString()
+
+}
+
+private fun EvidenceSpec.validationProblem(): String? = when {
+    kind in setOf(EvidenceKind.FILE_EXISTS, EvidenceKind.FILE_CONTAINS, EvidenceKind.CHECKSUM_SHA256) &&
+        target.isNullOrBlank() -> "missing file target"
+    kind in setOf(EvidenceKind.FILE_CONTAINS, EvidenceKind.OUTPUT_CONTAINS, EvidenceKind.OUTPUT_NOT_CONTAINS) &&
+        expected.isNullOrBlank() -> "missing expected content"
+    kind == EvidenceKind.EXIT_CODE && expected?.trim()?.toIntOrNull() == null -> "invalid expected exit code"
+    kind == EvidenceKind.CHECKSUM_SHA256 &&
+        !Regex("[0-9a-fA-F]{64}").matches(expected.orEmpty()) -> "invalid expected SHA-256"
+    else -> null
 }
 
 /**
@@ -115,7 +178,9 @@ object TaskVerifier {
             )
         }
         for (spec in specs.take(EvidenceSpecParser.MAX_SPECS)) {
-            results += evaluate(spec, observation)
+            val problem = spec.validationProblem()
+            results += if (problem == null) evaluate(spec, observation)
+                else EvidenceResult(spec, false, "invalid evidence check", problem)
         }
         if (specs.isEmpty()) {
             val nonEmpty = observation.agentOutput.isNotBlank() || observation.stdout.isNotBlank()
@@ -138,7 +203,7 @@ object TaskVerifier {
     private suspend fun evaluate(spec: EvidenceSpec, observation: ObservationBundle): EvidenceResult = try {
         when (spec.kind) {
             EvidenceKind.EXIT_CODE -> {
-                val expected = spec.expected?.trim()?.toIntOrNull() ?: 0
+                val expected = requireNotNull(spec.expected).trim().toInt()
                 val actual = observation.exitCode
                 EvidenceResult(spec, actual == expected, actual?.toString() ?: "no exit code", "expected exit code $expected")
             }
@@ -152,7 +217,10 @@ object TaskVerifier {
                 val needle = spec.expected.orEmpty()
                 val found = observation.stdout.contains(needle, ignoreCase = true) ||
                     observation.stderr.contains(needle, ignoreCase = true)
-                EvidenceResult(spec, !found, if (found) "found" else "absent", "expected output not to contain '$needle'")
+                val observed = observation.exitCode != null
+                EvidenceResult(spec, observed && !found,
+                    if (!observed) "no process output observed" else if (found) "found" else "absent from captured output",
+                    "expected captured process output not to contain '$needle'")
             }
             EvidenceKind.FILE_EXISTS -> {
                 val target = spec.target.orEmpty()

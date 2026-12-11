@@ -567,6 +567,7 @@ class ObjectiveExecutionEngine(
         control: ExecutionControl,
     ) = coroutineScope {
         control.checkpoint()
+        val specs = EvidenceSpecParser.parseForExecution(task.evidenceJson)
         val toolContext = AgentToolTaskContext(objectiveId, task.id, session.timeouts)
         val terminalTools = this@ObjectiveExecutionEngine.terminalTools?.forTask(toolContext)
         val extraTools = this@ObjectiveExecutionEngine.extraTools?.forTask(toolContext)
@@ -612,7 +613,6 @@ class ObjectiveExecutionEngine(
         event(objectiveId, task.id, "task_started", "${task.title} · attempt $attempt/${task.maxAttempts} · ${task.workerKind}")
         event(objectiveId, task.id, "execution_profile", SovereignPolicy.executionProfile(depth, budget))
 
-        val specs = EvidenceSpecParser.parse(task.evidenceJson)
         val records = contextStore.list(objectiveId)
         val dependencyIds = decodeDependencies(task.dependsOnJson)
         val built = ContextEngine.build(
@@ -863,7 +863,7 @@ class ObjectiveExecutionEngine(
             attemptCount = attempt,
             outcome = outcome.result.take(30_000),
             verificationStatus = if (report.passed) "passed" else "failed",
-            evidenceJson = mergeEvidence(task.evidenceJson, report),
+            evidenceJson = EvidenceSpecParser.persistReport(specs, report),
             checkpointJson = JSONObject().put("phase", "verifying").put("attempt", attempt)
                 .put("sovereignState", working.toJson()).toString(),
             updatedAt = now(),
@@ -1164,11 +1164,6 @@ class ObjectiveExecutionEngine(
                 )
             }
         }).toString()
-    }
-
-    private fun mergeEvidence(existing: String?, report: VerificationReport): String {
-        val root = runCatching { JSONObject(existing ?: "{}") }.getOrDefault(JSONObject())
-        return root.put("results", JSONArray(report.evidenceJson)).toString()
     }
 
     private fun priorityFor(workerKind: String): Int = when (workerKind) {
