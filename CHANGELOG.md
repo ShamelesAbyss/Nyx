@@ -1,3 +1,12 @@
+# v0.11.0 — Operation Singularity development candidate
+
+VersionCode 29. CPU thread changes reuse the resident model/context at a serialized
+boundary. Cancellation or allocation disagreement during retuning unloads safely.
+Calibration propagates cancellation and uses a monotonic, cooperative deadline.
+Pinned real-GGUF host comparisons and disposable release-variant test artifacts
+are qualification evidence, not a production release or physical-device pass.
+No owner key, release/tag, GPU backend, or upstream pin change is authorized here.
+
 # Changelog
 
 ## 0.10.0 — Operation Nocturne (qualification candidate)

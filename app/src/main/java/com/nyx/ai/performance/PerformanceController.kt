@@ -129,6 +129,9 @@ object PerformanceController {
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun encode(result: CalibrationResult): JSONObject = JSONObject().apply {
+        put("modelSha256", result.modelSha256)
+        put("contextLength", result.contextLength)
+        put("durationMillis", result.durationMillis)
         put("modelPath", result.modelPath)
         put("modelSizeBytes", result.modelSizeBytes)
         put("runtimeVersion", result.runtimeVersion)
@@ -142,6 +145,9 @@ object PerformanceController {
         put("samples", JSONArray().apply {
             result.samples.forEach { sample ->
                 put(JSONObject().apply {
+                    put("generationMillis", sample.generationMillis)
+                    put("ttftMillis", sample.ttftMillis)
+                    put("processPssKb", sample.processPssKb)
                     put("threads", sample.threads)
                     put("tokensPerSecond", sample.tokensPerSecond)
                     put("loadMillis", sample.loadMillis)
@@ -163,11 +169,17 @@ object PerformanceController {
                         tokensPerSecond = sample.optDouble("tokensPerSecond"),
                         loadMillis = sample.optLong("loadMillis"),
                         generatedTokens = sample.optInt("generatedTokens"),
+                        generationMillis = sample.optDouble("generationMillis", 0.0),
+                        ttftMillis = if (sample.has("ttftMillis") && !sample.isNull("ttftMillis")) sample.getDouble("ttftMillis") else null,
+                        processPssKb = if (sample.has("processPssKb") && !sample.isNull("processPssKb")) sample.getLong("processPssKb") else null,
                     )
                 )
             }
         }
         CalibrationResult(
+            modelSha256 = json.optString("modelSha256").takeIf { it.matches(Regex("[0-9a-f]{64}")) },
+            contextLength = json.optInt("contextLength"),
+            durationMillis = json.optLong("durationMillis"),
             modelPath = json.getString("modelPath"),
             modelSizeBytes = json.getLong("modelSizeBytes"),
             runtimeVersion = json.getString("runtimeVersion"),

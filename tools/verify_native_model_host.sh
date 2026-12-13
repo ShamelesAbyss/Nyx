@@ -75,13 +75,14 @@ timeout -k 10s 12m "$cmake_bin" --build "$OUT/build" --config Release \
 timeout -k 10s 90s java -Djava.library.path="$OUT/build" -cp "$tmp/host-test.jar:$annotation" \
     com.nyx.ai.nativeinference.NativeHostJniSmoke "$model" >"$OUT/jni.log" 2>&1
 for marker in REAL_JNI_PRE_CANCELLED_LOAD_OK REAL_JNI_GENERATION_OK REAL_JNI_CANCELLATION_OK \
-    REAL_JNI_SESSION_REUSE_OK REAL_JNI_CALLBACK_EXCEPTION_OK REAL_JNI_REJECTED_MODEL_ISOLATION_OK \
+    REAL_JNI_SESSION_REUSE_OK REAL_JNI_THREAD_RETUNING_OK REAL_JNI_CALLBACK_EXCEPTION_OK REAL_JNI_REJECTED_MODEL_ISOLATION_OK \
     REAL_JNI_MODEL_RELOAD_RECOVERY_OK REAL_JNI_SAFE_UNLOAD_OK; do
     grep -aEq "^${marker}([[:space:]]|$)" "$OUT/jni.log"
 done
 timeout -k 10s 90s "$OUT/build/nyx_bedrock_real_smoke" "$model" >"$OUT/context.log" 2>&1
 grep -aEq '^REAL_BEDROCK_CPP_USABLE_CONTEXT_OK requested=513 allocated=768([[:space:]]|$)' "$OUT/context.log"
 grep -aEq '^REAL_BEDROCK_CPP_POST_REJECTION_OK([[:space:]]|$)' "$OUT/context.log"
+bash "$ROOT/tools/benchmark_singularity_host.sh" "$OUT/build" "$OUT/benchmark" "$model"
 verify_model
 
 {

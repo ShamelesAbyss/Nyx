@@ -34,6 +34,13 @@ object NativeHostJniSmoke {
             require(generated in 1..32 && completed.isNotBlank()) { "No real model token output" }
             require(completed == streamed.toString()) { "Streaming and final output differ" }
             println("\nREAL_JNI_GENERATION_OK tokens=$generated chars=${completed.length}")
+            NativeBindings.beginOperation()
+            check(NativeBindings.load(modelPath, 512, 2) == 512)
+            NativeBindings.beginOperation()
+            val retuned = NativeTokenSink { }
+            val retunedCount = NativeBindings.generate(roles, contents, 0f, 32, 42, retuned)
+            check(retunedCount == generated && retuned.finish() == completed) { "Retuning changed greedy output" }
+            println("REAL_JNI_THREAD_RETUNING_OK")
             // Abort after first streamed piece, then reuse the SAME loaded native context.
             NativeBindings.beginOperation()
             var cancelled = false

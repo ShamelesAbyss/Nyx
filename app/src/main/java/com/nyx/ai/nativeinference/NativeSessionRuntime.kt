@@ -139,7 +139,24 @@ internal class NativeSessionRuntime(
         require(file.isAbsolute && '\u0000' !in modelPath) { "Native model ID must be an absolute path" }
         val path = file.canonicalPath
         if (status.value.loaded && status.value.modelPath == path &&
-            loadedOptions?.contextLength == options.contextLength && loadedOptions?.cpuThreads == options.cpuThreads) return status.value
+            loadedOptions?.contextLength == options.contextLength) {
+            if (loadedOptions?.cpuThreads != options.cpuThreads) {
+                try {
+                    // Serialized with generation; no new allocation or admission is needed.
+                    val actual = blockingOperation(requestEpoch) {
+                        backend.load(path.toByteArray(Charsets.UTF_8), options.contextLength, options.cpuThreads)
+                    }
+                    if (actual != nativeAllocationContext(options.contextLength))
+                        throw NativeAdmissionException("Native retuning changed the allocation context")
+                } catch (error: Throwable) {
+                    // A cancelled/failed update must not leave undisclosed resident state.
+                    unloadLocked()
+                    throw error
+                }
+            }
+            loadedOptions = options
+            return status.value
+        }
         val metadata = GgufMetadataParser.read(file)
         checkCancellation(requestEpoch)
         if (options.contextLength > metadata.trainingContext) throw NativeAdmissionException("Requested context exceeds training context ${metadata.trainingContext}")

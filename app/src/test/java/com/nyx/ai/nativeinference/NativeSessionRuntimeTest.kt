@@ -258,6 +258,53 @@ class NativeSessionRuntimeTest {
         runtime.unload()
     } }
 
+    @Test(timeout = 15000) fun threadRetuningPreservesResidencyAndAllocation() = NativeBedrockFixture.directory { directory -> runBlocking {
+        val file = NativeBedrockFixture.model(directory)
+        val backend = FakeBackend()
+        val runtime = runtime(backend)
+        val initial = runtime.load(file.path, options.copy(cpuThreads = 2))
+        val tuned = runtime.load(file.path, options.copy(cpuThreads = 3))
+        assertEquals(initial, tuned)
+        assertEquals(0, backend.unloadCalls.get())
+        assertEquals(2, backend.loadCalls.get())
+        assertEquals(3, runtime.currentOptions!!.cpuThreads)
+        runtime.load(file.path, options.copy(cpuThreads = 3, temperature = 0.0))
+        assertEquals(2, backend.loadCalls.get())
+        assertEquals(0.0, runtime.currentOptions!!.temperature, 0.0)
+        runtime.unload()
+    } }
+
+    @Test(timeout = 15000) fun cancelledRetuningUnloadsAndRecovers() = NativeBedrockFixture.directory { directory -> runBlocking {
+        val file = NativeBedrockFixture.model(directory)
+        val backend = FakeBackend()
+        val runtime = runtime(backend)
+        runtime.load(file.path, options.copy(cpuThreads = 2))
+        backend.afterLoad = { runtime.cancel() }
+        expectCancellation { runtime.load(file.path, options.copy(cpuThreads = 3)) }
+        assertFalse(runtime.status.value.loaded)
+        assertNull(runtime.currentOptions)
+        assertEquals(1, backend.unloadCalls.get())
+        backend.afterLoad = null
+        assertEquals("fake", generate(runtime, file))
+        runtime.unload()
+    } }
+
+    @Test(timeout = 15000) fun invalidRetuningAllocationUnloadsAndRecovers() = NativeBedrockFixture.directory { directory -> runBlocking {
+        val file = NativeBedrockFixture.model(directory)
+        val backend = FakeBackend()
+        val runtime = runtime(backend)
+        runtime.load(file.path, options.copy(cpuThreads = 2))
+        backend.wrongAllocation = true
+        var rejected = false
+        try { runtime.load(file.path, options.copy(cpuThreads = 3)) } catch (_: NativeAdmissionException) { rejected = true }
+        assertTrue(rejected)
+        assertFalse(runtime.status.value.loaded)
+        assertNull(runtime.currentOptions)
+        backend.wrongAllocation = false
+        assertEquals("fake", generate(runtime, file))
+        runtime.unload()
+    } }
+
     private val options = InferenceOptions(contextLength = 513)
     private fun runtime(backend: FakeBackend) = NativeSessionRuntime({ metadata, size, context ->
         nativeAdmission(metadata, size, context, 8L * 1024 * 1024 * 1024, 0, false, 512)

@@ -72,8 +72,15 @@ int Session::load(const std::string & path, int context, int threads) {
     const int allocated_context = allocation_context(context);
     check_cancelled();
     std::call_once(backend_once, [] { llama_backend_init(); });
-    if (model_ && path_ == path && context_requested_ == context && threads_ == threads)
+    if (model_ && path_ == path && context_requested_ == context) {
+        // The owner serializes load/generate. Thread policy is not an allocation
+        // parameter: retain weights, graph and exact-prefix KV across tuning.
+        llama_synchronize(context_);
+        check_cancelled();
+        llama_set_n_threads(context_, threads, threads);
+        threads_ = threads;
         return static_cast<int>(llama_n_ctx(context_));
+    }
     // Free before loading to avoid transient double-weight memory use.
     unload();
     auto mp = llama_model_default_params();

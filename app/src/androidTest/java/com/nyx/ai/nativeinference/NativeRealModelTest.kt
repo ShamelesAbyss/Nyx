@@ -35,6 +35,10 @@ class NativeRealModelTest {
                 val output = NativeRuntime.generate(file.path, messages, options, NativeGenerationOptions(32, 42)) { stream.append(it) }
                 assertTrue("A supplied real model must generate nonempty tokens", output.isNotBlank())
                 assertEquals(output, stream.toString())
+                val retuned = options.copy(cpuThreads = 3)
+                NativeRuntime.load(file.path, retuned)
+                assertEquals(3, NativeRuntime.currentOptions!!.cpuThreads)
+                assertEquals(output, NativeRuntime.generate(file.path, messages, retuned, NativeGenerationOptions(32, 42)))
                 val first = CompletableDeferred<Unit>()
                 val request = async {
                     NativeRuntime.generate(file.path, messages, options, NativeGenerationOptions(512, 42)) {

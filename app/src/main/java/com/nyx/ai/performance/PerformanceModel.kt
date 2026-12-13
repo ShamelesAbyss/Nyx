@@ -126,6 +126,9 @@ data class CalibrationSample(
     val tokensPerSecond: Double,
     val loadMillis: Long,
     val generatedTokens: Int,
+    val generationMillis: Double = 0.0,
+    val ttftMillis: Double? = null,
+    val processPssKb: Long? = null,
 )
 
 data class CalibrationResult(
@@ -140,6 +143,9 @@ data class CalibrationResult(
     val thermalStatus: Int,
     val batteryPercent: Int,
     val charging: Boolean,
+    val modelSha256: String? = null,
+    val contextLength: Int = 0,
+    val durationMillis: Long = 0,
 ) {
     fun isValidFor(modelPath: String, modelSizeBytes: Long, runtimeVersion: String, deviceFingerprint: String): Boolean =
         this.modelPath == modelPath &&
@@ -312,6 +318,7 @@ class TuningGovernor {
 
 object CalibrationPlanner {
     const val MAX_CONFIGS = 3
+    const val MEASURED_TRIALS = 3
     const val MAX_OUTPUT_TOKENS = 8
     const val TOTAL_BUDGET_MILLIS = 120_000L
 
@@ -344,8 +351,15 @@ object CalibrationPlanner {
     }
 
     fun selectBest(samples: List<CalibrationSample>): CalibrationSample? =
-        samples.filter { it.generatedTokens > 0 && it.tokensPerSecond.isFinite() && it.tokensPerSecond > 0.0 }
-            .maxWithOrNull(compareBy<CalibrationSample> { it.tokensPerSecond }.thenByDescending { it.threads })
+        samples.filter { it.threads in 1..32 && it.generatedTokens > 0 && it.tokensPerSecond.isFinite() && it.tokensPerSecond > 0.0 }
+            .groupBy { it.threads }.values.map { group ->
+                val sorted = group.sortedBy { it.tokensPerSecond }
+                val middle = sorted.size / 2
+                val median = if (sorted.size % 2 == 0)
+                    sorted[middle - 1].tokensPerSecond / 2 + sorted[middle].tokensPerSecond / 2
+                    else sorted[middle].tokensPerSecond
+                sorted[middle].copy(tokensPerSecond = median)
+            }.maxWithOrNull(compareBy<CalibrationSample> { it.tokensPerSecond }.thenByDescending { it.threads })
 }
 
 data class CalibrationGate(val allowed: Boolean, val reason: String?)

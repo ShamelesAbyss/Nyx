@@ -29,6 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.nyx.ai.performance.CalibrationReport
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -230,6 +233,7 @@ private fun TuningCard(state: NyxState, vm: NyxViewModel) {
 private fun CalibrationCard(state: NyxState, vm: NyxViewModel, capabilities: DeviceCapabilities) {
     val performance = state.performance
     val calibration = performance.calibration
+    val exportContext = LocalContext.current
     var confirm by rememberSaveable { mutableStateOf(false) }
     val busy = state.isGenerating || state.agentRunning || state.workflowRunning
     val gate = CalibrationPlanner.gate(
@@ -245,7 +249,7 @@ private fun CalibrationCard(state: NyxState, vm: NyxViewModel, capabilities: Dev
                 Text("No calibration has been recorded. NYX is using the capability heuristic above.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
             } else {
                 InfoRow("Model", calibration.modelPath.substringAfterLast('/'))
-                InfoRow("Best result", "${calibration.bestThreads} threads · ${formatRate(calibration.bestTokensPerSecond)} tokens/s")
+                InfoRow("Best median", "${calibration.bestThreads} threads · ${formatRate(calibration.bestTokensPerSecond)} tokens/s")
                 InfoRow("Measured", formatTime(calibration.measuredAtEpochMs))
                 InfoRow(
                     "Validity",
@@ -254,12 +258,23 @@ private fun CalibrationCard(state: NyxState, vm: NyxViewModel, capabilities: Dev
                 if (calibration.degraded) {
                     Text("This measurement was taken under thermal or battery pressure and is retained for transparency only.", color = Amber, fontSize = 10.sp, lineHeight = 14.sp)
                 }
+                if (calibration.modelSha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("JSON" to CalibrationReport.json(calibration), "CSV" to CalibrationReport.csv(calibration)).forEach { (format, report) ->
+                        OutlinedButton(onClick = {
+                            exportContext.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, report)
+                                putExtra(Intent.EXTRA_SUBJECT, "NYX native benchmark $format")
+                            }, "Export redacted benchmark"))
+                        }) { Text("Export $format", fontSize = 11.sp) }
+                    }
+                }
                 calibration.samples.sortedByDescending { it.tokensPerSecond }.forEach { sample ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("${sample.threads} threads", color = TextMain, fontSize = 11.sp, modifier = Modifier.weight(1f))
                         Text("${formatRate(sample.tokensPerSecond)} tok/s", color = VioletSoft, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         Spacer(Modifier.width(8.dp))
-                        Text("load ${sample.loadMillis} ms", color = TextMuted, fontSize = 10.sp)
+                        Text("setup ${sample.loadMillis} ms", color = TextMuted, fontSize = 10.sp)
                     }
                 }
                 HorizontalDivider(color = TextMuted.copy(alpha = 0.15f))
@@ -290,7 +305,7 @@ private fun CalibrationCard(state: NyxState, vm: NyxViewModel, capabilities: Dev
                 }
             }
             Text(
-                "Calibration reloads the model for up to ${CalibrationPlanner.MAX_CONFIGS} thread configurations, generates at most ${CalibrationPlanner.MAX_OUTPUT_TOKENS} tokens each, and stops within ${CalibrationPlanner.TOTAL_BUDGET_MILLIS / 1000} seconds. It never starts automatically.",
+                "Calibration retunes the resident model for up to ${CalibrationPlanner.MAX_CONFIGS} thread configurations, uses one warmup plus ${CalibrationPlanner.MEASURED_TRIALS} trials of at most ${CalibrationPlanner.MAX_OUTPUT_TOKENS} tokens per configuration, and requests cancellation after ${CalibrationPlanner.TOTAL_BUDGET_MILLIS / 1000} seconds; native cleanup may take longer. It never starts automatically.",
                 color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp,
             )
         }
@@ -302,8 +317,8 @@ private fun CalibrationCard(state: NyxState, vm: NyxViewModel, capabilities: Dev
             title = { Text("Run bounded native calibration?") },
             text = {
                 Text(
-                    "NYX will reload the resident model for a few thread counts and generate a very short fixed response each time. " +
-                        "This can take up to two minutes, may warm the device, and temporarily interrupts chat until it finishes. " +
+                    "NYX will retune the resident model for a few thread counts and generate a very short fixed response each time. " +
+                        "The trial budget is two minutes plus safe native cleanup, may warm the device, and temporarily interrupts chat until it finishes. " +
                         "No objective may be running. Results are stored only on this device."
                 )
             },

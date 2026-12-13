@@ -15,9 +15,9 @@ android {
         applicationId = "com.nyx.ai"
         minSdk = 26
         targetSdk = 37
-        // PRISM shipped as 27. Nocturne must upgrade without replacing user data.
-        versionCode = 28
-        versionName = "0.10.0"
+        // Singularity development candidate; publishing and owner signing remain separate gates.
+        versionCode = 29
+        versionName = "0.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         ndk { abiFilters += "arm64-v8a" }

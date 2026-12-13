@@ -1,3 +1,14 @@
+# Building NYX 0.11.0 — Operation Singularity (development candidate)
+
+Current source: `com.nyx.ai`, versionCode 29 / versionName 0.11.0. All toolchain,
+SDK, ABI and page-alignment pins remain unchanged. Use the coordinated build below.
+The explicitly authorized test APK uses `--ci-ephemeral-signer` and is retained by
+the Singularity qualification workflow only after independent artifact gates.
+It cannot upgrade PRISM. Production packaging/signing and publishing are separate
+owner gates. Qualification status and limitations: [Singularity](docs/SINGULARITY.md).
+
+## Preserved Nocturne qualification record
+
 # Building NYX 0.10.0 — Operation Nocturne (qualification candidate)
 
 Current source: `com.nyx.ai`, versionCode 28 / versionName 0.10.0, ARM64, compile/target API 37 and min API 26. Build with the pinned JDK 21, SDK, NDK and CMake as documented in [the build handoff](docs/CODEX_HANDOFF.md). Run `bash tools/build_release.sh --preflight`, then the coordinated build. The ordinary CI signer cannot produce a distribution candidate. The established signer, exact-APK device qualification and owner authorization remain required. See [Nocturne evidence and device checklist](docs/NOCTURNE.md).
